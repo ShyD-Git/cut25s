@@ -246,6 +246,11 @@
       }
       .cursor-input:focus { border-color: var(--accent); outline: none; }
 
+      /* ---------- Tốc độ phát ---------- */
+      .speed-group { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+      .speed-group .speed-label { font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+      .mini-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
       /* ---------- Buttons ---------- */
       .btn {
         appearance: none;
@@ -493,7 +498,7 @@
             <div class="wave-legend">
               <span><span class="sw" style="background:var(--accent)"></span>Vạch xanh = điểm cắt (kéo để dời)</span>
               <span><span class="sw" style="background:var(--ink)"></span>Vạch đen = vị trí con trỏ / đang phát</span>
-              <span>Bấm lên sóng nhạc để đặt con trỏ</span>
+              <span>Bấm hoặc kéo vạch đen để dời con trỏ · cắt nhầm thì bấm Hoàn tác</span>
               <span>Cuộn chuột hoặc chụm 2 ngón tay trên sóng nhạc để phóng to</span>
             </div>
             <div class="zoom-bar">
@@ -514,11 +519,21 @@
             <button class="btn" id="btnPlayCursor" type="button">Phát từ con trỏ</button>
             <button class="btn" id="btnStop" type="button" disabled>Dừng</button>
             <button class="btn ghost" id="btnSplitCursor" type="button">✂ Cắt tại con trỏ</button>
+            <button class="btn ghost" id="btnUndo" type="button" disabled title="Quay lại trạng thái trước thao tác cắt / gộp / kéo vạch gần nhất">↩ Hoàn tác</button>
+            <span class="speed-group" role="group" aria-label="Tốc độ phát">
+              <span class="speed-label">Tốc độ phát:</span>
+              <button class="mini-btn speed-btn" type="button" data-rate="0.5">0,5×</button>
+              <button class="mini-btn speed-btn" type="button" data-rate="0.75">0,75×</button>
+              <button class="mini-btn speed-btn active" type="button" data-rate="1">1×</button>
+              <button class="mini-btn speed-btn" type="button" data-rate="1.25">1,25×</button>
+              <button class="mini-btn speed-btn" type="button" data-rate="1.5">1,5×</button>
+              <button class="mini-btn speed-btn" type="button" data-rate="2">2×</button>
+            </span>
             <span class="clock">Con trỏ:
               <input class="cursor-input mono" id="cursorInput" type="text" inputmode="decimal" autocomplete="off" value="00:00.00" aria-label="Thời gian con trỏ — gõ dạng phút:giây rồi bấm Đặt hoặc Enter để nhảy tới" title="Gõ thời gian dạng phút:giây (ví dụ 05:03 hoặc 05:03.29) rồi bấm Đặt hoặc Enter" />
               <button class="mini-btn" id="btnSetCursor" type="button">Đặt</button>
-              <button class="mini-btn" id="btnCursorBack" type="button" aria-label="Lùi con trỏ 1 giây">−1s</button>
-              <button class="mini-btn" id="btnCursorFwd" type="button" aria-label="Tiến con trỏ 1 giây">+1s</button>
+              <button class="btn small" id="btnCursorBack" type="button" aria-label="Chỉnh nhanh: lùi con trỏ 1 giây" title="Chỉnh nhanh: lùi con trỏ 1 giây">−1s</button>
+              <button class="btn small" id="btnCursorFwd" type="button" aria-label="Chỉnh nhanh: tiến con trỏ 1 giây" title="Chỉnh nhanh: tiến con trỏ 1 giây">+1s</button>
               · Đang phát: <b class="mono" id="clockPlay">—</b>
             </span>
           </div>
@@ -630,7 +645,7 @@
 
       <footer class="page-foot">
         Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất rồi nghe lại.
-        <p class="upd">Mã cập nhật: TBP-V4 · 02/12/2026</p>
+        <p class="upd">Mã cập nhật: TBP-V6 · 02/12/2026</p>
       </footer>
     </div>
 
@@ -654,7 +669,9 @@
       var viewSpan = 0;             // độ dài đoạn đang xem (giây); bằng duration = toàn cảnh
       function curSpan() { return viewSpan > 0 ? viewSpan : duration; }
       var play = null;              // trạng thái phát hiện tại
+      var playRate = 1;             // tốc độ phát đang chọn (0,5× – 2×)
       var rafId = null;
+      var undoStack = [];           // ảnh chụp {tracks, order} trước mỗi thao tác đổi cấu trúc — cho nút Hoàn tác
 
       var $ = function (id) { return document.getElementById(id); };
       var dropzone = $('dropzone'), fileInput = $('fileInput');
@@ -691,6 +708,32 @@
       function trackById(id) {
         for (var i = 0; i < tracks.length; i++) if (tracks[i].id === id) return tracks[i];
         return null;
+      }
+      /* ---------- Hoàn tác ---------- */
+      function snapshotState() {
+        return {
+          tracks: tracks.map(function (t) { return { id: t.id, start: t.start, end: t.end, name: t.name, removed: t.removed }; }),
+          order: order.slice()
+        };
+      }
+      function pushUndo() {
+        undoStack.push(snapshotState());
+        if (undoStack.length > 50) undoStack.shift();
+        syncUndoBtn();
+      }
+      function syncUndoBtn() {
+        var b = $('btnUndo');
+        if (b) b.disabled = undoStack.length === 0;
+      }
+      function undoLast() {
+        var s = undoStack.pop();
+        if (!s) return;
+        stopPlayback();
+        tracks = s.tracks;
+        order = s.order;
+        syncUndoBtn();
+        setStatus($('loadStatus'), 'Đã hoàn tác — danh sách bài đã quay lại như trước thao tác vừa rồi.', 'ok');
+        updateAll();
       }
       function activeTracks() { return tracks.filter(function (t) { return !t.removed; }); }
       function orderedTracks() {
@@ -738,6 +781,8 @@
             sourceName = file.name;
             duration = buf.duration;
             cursorTime = 0;
+            undoStack = [];
+            syncUndoBtn();
             viewStart = 0;
             viewSpan = duration;
             computePeaksAndRms(buf);
@@ -959,10 +1004,15 @@
           ctx2d.beginPath(); ctx2d.moveTo(px, 0); ctx2d.lineTo(px, h); ctx2d.stroke();
         } else if (cursorTime > 0) {
           var qx = tx(cursorTime);
-          ctx2d.strokeStyle = colInk; ctx2d.lineWidth = 1.5;
+          ctx2d.strokeStyle = colInk; ctx2d.lineWidth = 2;
           ctx2d.setLineDash([5, 4]);
           ctx2d.beginPath(); ctx2d.moveTo(qx, 0); ctx2d.lineTo(qx, h); ctx2d.stroke();
           ctx2d.setLineDash([]);
+          // Núm kéo ở đầu vạch con trỏ — bấm giữ gần vạch/núm là kéo được ngay
+          ctx2d.fillStyle = colInk;
+          ctx2d.beginPath();
+          ctx2d.moveTo(qx - 7, 0); ctx2d.lineTo(qx + 7, 0); ctx2d.lineTo(qx, 11); ctx2d.closePath(); ctx2d.fill();
+          ctx2d.beginPath(); ctx2d.arc(qx, 17, 4, 0, Math.PI * 2); ctx2d.fill();
         }
       }
 
@@ -1040,6 +1090,9 @@
       }, { passive: false });
 
       var dragCut = -1;
+      var dragCursor = false;
+      var dragSnapshot = null;      // ảnh chụp trước khi kéo vạch cắt — thả ra mà có dời thì mới đẩy vào ngăn hoàn tác
+      var dragMoved = false;
       var activePtrs = {};
       var pinch = null;
       function ptrList() { var out = []; for (var k in activePtrs) out.push(activePtrs[k]); return out; }
@@ -1057,17 +1110,29 @@
             span: curSpan()
           };
           dragCut = -1;
+          dragCursor = false;
+          dragSnapshot = null;
           return;
         }
         if (pinch) return;
         var t = canvasTime(e);
-        var ci = nearestCutIndex(t, 12);
+        var touchTol = e.pointerType === 'touch' ? 26 : 14;
+        var ci = nearestCutIndex(t, touchTol);
+        dragMoved = false;
         if (ci >= 0) {
           dragCut = ci;
+          dragSnapshot = snapshotState();
         } else {
-          cursorTime = t;
-          syncCursorInput();
-          if (play && play.mode === 'file') startFilePlayback(cursorTime);
+          // Bấm gần vạch con trỏ thì nắm kéo luôn tại chỗ (không nhảy vị trí);
+          // bấm xa thì đặt con trỏ tới điểm bấm rồi kéo tiếp được ngay trong cùng một lần giữ.
+          var r2 = canvas.getBoundingClientRect();
+          var curPx = (cursorTime - viewStart) / curSpan() * r2.width;
+          var tapPx = (t - viewStart) / curSpan() * r2.width;
+          if (Math.abs(tapPx - curPx) > (e.pointerType === 'touch' ? 30 : 20)) {
+            cursorTime = t;
+            syncCursorInput();
+          }
+          dragCursor = true;
           drawWave();
         }
       });
@@ -1087,22 +1152,57 @@
           }
           return;
         }
+        // Di chuột (chưa bấm) ngang qua vạch cắt / con trỏ thì đổi hình con trỏ chuột thành ↔ để biết kéo được
+        if (e.buttons === 0 && dragCut < 0 && !dragCursor) {
+          var ht = canvasTime(e);
+          var nearCut = nearestCutIndex(ht, e.pointerType === 'touch' ? 26 : 14) >= 0;
+          var hr = canvas.getBoundingClientRect();
+          var nearCur = Math.abs((ht - cursorTime) / curSpan() * hr.width) <= 20;
+          canvas.style.cursor = (nearCut || nearCur) ? 'ew-resize' : 'crosshair';
+          return;
+        }
+        // Đang kéo con trỏ: con trỏ bám theo tay/chuột liên tục
+        if (dragCursor) {
+          var ct = clamp(canvasTime(e), 0, duration);
+          if (Math.abs(ct - cursorTime) > 0.005) dragMoved = true;
+          cursorTime = ct;
+          syncCursorInput();
+          drawWave();
+          return;
+        }
         if (dragCut < 0) return;
         var t = canvasTime(e);
         var prev = tracks[dragCut - 1], cur = tracks[dragCut], next = tracks[dragCut + 1];
         var lo = prev.start + 0.3, hi = (next ? next.start : duration) - 0.3;
         var nt = clamp(t, lo, hi);
+        if (nt !== cur.start) dragMoved = true;
         cur.start = nt; prev.end = nt;
         cursorTime = nt;
         syncCursorInput();
         drawWave();
       });
       function endCutDrag() {
-        if (dragCut >= 0) { dragCut = -1; renderList(); updateSummary(); }
+        if (dragCut >= 0) {
+          // Kéo vạch cắt có dời thật thì lưu điểm hoàn tác (trạng thái trước khi kéo)
+          if (dragMoved && dragSnapshot) {
+            undoStack.push(dragSnapshot);
+            if (undoStack.length > 50) undoStack.shift();
+            syncUndoBtn();
+          }
+          dragCut = -1;
+          dragSnapshot = null;
+          renderList(); updateSummary();
+        }
       }
       function endPointer(e) {
         delete activePtrs[e.pointerId];
         if (ptrList().length < 2) pinch = null;
+        if (dragCursor) {
+          dragCursor = false;
+          // Đang phát cả file thì thả tay ra mới nhảy phát tới vị trí con trỏ mới (tránh giật khi đang kéo)
+          if (play && play.mode === 'file') startFilePlayback(cursorTime);
+          drawWave();
+        }
         endCutDrag();
       }
       canvas.addEventListener('pointerup', endPointer);
@@ -1161,16 +1261,17 @@
       function currentPlayTime() {
         if (!play) return null;
         var el = audioCtx.currentTime - play.startedAt;
+        var rate = play.rate || 1;
         if (play.mode === 'file' || play.mode === 'track') {
-          var t = play.offset + el;
+          var t = play.offset + el * rate;
           return t <= play.until ? t : null;
         }
         if (play.mode === 'sequence') {
           var acc = 0;
           for (var i = 0; i < play.segments.length; i++) {
             var sg = play.segments[i];
-            var len = sg.end - sg.start;
-            if (el < acc + len) return sg.start + (el - acc);
+            var len = (sg.end - sg.start) / rate;
+            if (el < acc + len) return sg.start + (el - acc) * rate;
             acc += len + play.gap;
           }
           return null;
@@ -1179,9 +1280,9 @@
       }
       function currentSequenceTrackId() {
         if (!play || play.mode !== 'sequence') return null;
-        var el = audioCtx.currentTime - play.startedAt, acc = 0;
+        var el = audioCtx.currentTime - play.startedAt, acc = 0, rate = play.rate || 1;
         for (var i = 0; i < play.segments.length; i++) {
-          var len = play.segments[i].end - play.segments[i].start;
+          var len = (play.segments[i].end - play.segments[i].start) / rate;
           if (el < acc + len) return play.segments[i].id;
           acc += len + play.gap;
         }
@@ -1253,35 +1354,46 @@
         var ctx = ensureCtx();
         var src = ctx.createBufferSource();
         src.buffer = audioBuffer;
+        src.playbackRate.value = playRate;
         src.connect(ctx.destination);
         src.start(0, from, Math.max(0.05, duration - from));
-        beginPlay({ mode: 'file', sources: [src], startedAt: ctx.currentTime, offset: from, until: duration, dead: false });
+        beginPlay({ mode: 'file', sources: [src], startedAt: ctx.currentTime, offset: from, until: duration, rate: playRate, dead: false });
       }
 
-      function startTrackPlayback(track) {
+      function startTrackPlayback(track, from) {
         var ctx = ensureCtx();
+        var startAt = (typeof from === 'number') ? clamp(from, track.start, Math.max(track.start, track.end - 0.05)) : track.start;
         var src = ctx.createBufferSource();
         src.buffer = audioBuffer;
+        src.playbackRate.value = playRate;
         src.connect(ctx.destination);
-        src.start(0, track.start, Math.max(0.05, track.end - track.start));
-        beginPlay({ mode: 'track', sources: [src], startedAt: ctx.currentTime, offset: track.start, until: track.end, trackId: track.id, dead: false });
+        src.start(0, startAt, Math.max(0.05, track.end - startAt));
+        beginPlay({ mode: 'track', sources: [src], startedAt: ctx.currentTime, offset: startAt, until: track.end, trackId: track.id, rate: playRate, dead: false });
       }
 
-      function startSequencePlayback() {
+      function startSequencePlayback(fromIdx, fromOffset) {
         var list = orderedTracks();
         if (!list.length) return;
+        fromIdx = fromIdx || 0;
+        fromOffset = fromOffset || 0;
+        if (fromIdx >= list.length) return;
         var ctx = ensureCtx();
         var gap = 0.35;
-        var sources = [], at = ctx.currentTime + 0.06, acc = 0;
-        list.forEach(function (t) {
+        var sources = [], segs = [], at = ctx.currentTime + 0.06, acc = 0;
+        for (var i = fromIdx; i < list.length; i++) {
+          var t = list[i];
+          var sStart = t.start + (i === fromIdx ? fromOffset : 0);
+          var dur = Math.max(0.05, t.end - sStart);
           var src = ctx.createBufferSource();
           src.buffer = audioBuffer;
+          src.playbackRate.value = playRate;
           src.connect(ctx.destination);
-          src.start(at + acc, t.start, Math.max(0.05, t.end - t.start));
+          src.start(at + acc, sStart, dur);
           sources.push(src);
-          acc += (t.end - t.start) + gap;
-        });
-        beginPlay({ mode: 'sequence', sources: sources, startedAt: at, segments: list.map(function (t) { return { id: t.id, start: t.start, end: t.end }; }), gap: gap, dead: false });
+          segs.push({ id: t.id, start: sStart, end: t.end });
+          acc += dur / playRate + gap;
+        }
+        beginPlay({ mode: 'sequence', sources: sources, startedAt: at, segments: segs, gap: gap, rate: playRate, dead: false });
       }
 
       $('btnPlayAll').addEventListener('click', function () { if (audioBuffer) startFilePlayback(0); });
@@ -1292,7 +1404,54 @@
         if (play && play.mode === 'sequence') stopPlayback(); else startSequencePlayback();
       });
 
+      /* ---------- Tốc độ phát ---------- */
+      function setRate(r) {
+        playRate = r;
+        var btns = document.querySelectorAll('.speed-btn');
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].classList.toggle('active', parseFloat(btns[i].getAttribute('data-rate')) === r);
+        }
+        if (!play || !audioBuffer) return;
+        // Đang phát thì phát tiếp từ đúng vị trí hiện tại với tốc độ mới
+        if (play.mode === 'file') {
+          var pos = currentPlayTime();
+          if (pos !== null && pos < duration) startFilePlayback(pos);
+        } else if (play.mode === 'track') {
+          var tr = trackById(play.trackId);
+          var pos2 = currentPlayTime();
+          if (tr && pos2 !== null && pos2 < tr.end) startTrackPlayback(tr, pos2);
+        } else if (play.mode === 'sequence') {
+          var el = audioCtx.currentTime - play.startedAt, acc = 0, oldRate = play.rate || 1;
+          for (var k = 0; k < play.segments.length; k++) {
+            var sg = play.segments[k];
+            var len = (sg.end - sg.start) / oldRate;
+            if (el < acc + len) {
+              var off = (el - acc) * oldRate;
+              var ord = orderedTracks();
+              for (var m = 0; m < ord.length; m++) {
+                if (ord[m].id === sg.id) { startSequencePlayback(m, (sg.start - ord[m].start) + off); return; }
+              }
+              return;
+            }
+            acc += len + play.gap;
+          }
+          stopPlayback();
+        }
+      }
+      var speedBtns = document.querySelectorAll('.speed-btn');
+      for (var sb = 0; sb < speedBtns.length; sb++) {
+        speedBtns[sb].addEventListener('click', function () { setRate(parseFloat(this.getAttribute('data-rate'))); });
+      }
+
       /* ================= Cắt / gộp thủ công ================= */
+      $('btnUndo').addEventListener('click', undoLast);
+      document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
+          var tag = (e.target && e.target.tagName) || '';
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+          if (undoStack.length) { e.preventDefault(); undoLast(); }
+        }
+      });
       $('btnSplitCursor').addEventListener('click', function () {
         if (!audioBuffer) return;
         if (cursorTime <= 0.05 || cursorTime >= duration - 0.05) {
@@ -1302,12 +1461,13 @@
         for (var i = 0; i < tracks.length; i++) {
           var t = tracks[i];
           if (cursorTime > t.start + 0.15 && cursorTime < t.end - 0.15) {
+            pushUndo();
             var second = { id: nextId++, start: cursorTime, end: t.end, name: 'Bài ' + (tracks.length + 1), removed: t.removed };
             t.end = cursorTime;
             tracks.splice(i + 1, 0, second);
             var oi = order.indexOf(t.id);
             if (oi >= 0) order.splice(oi + 1, 0, second.id); else order.push(second.id);
-            clearStatus($('loadStatus'));
+            setStatus($('loadStatus'), 'Đã cắt tại ' + fmt(cursorTime) + '. Nếu cắt nhầm, bấm nút Hoàn tác để bỏ điểm cắt này.', 'ok');
             updateAll();
             return;
           }
@@ -1318,6 +1478,7 @@
       function mergeWithNext(track) {
         var i = tracks.indexOf(track);
         if (i < 0 || i >= tracks.length - 1) return;
+        pushUndo();
         var nx = tracks[i + 1];
         track.end = nx.end;
         tracks.splice(i + 1, 1);
@@ -1380,6 +1541,7 @@
           if (mg) mg.addEventListener('click', function () { stopPlayback(); mergeWithNext(t); });
           card.querySelector('.js-remove').addEventListener('click', function () {
             if (play && play.mode === 'track' && play.trackId === t.id) stopPlayback();
+            pushUndo();
             t.removed = true;
             updateAll();
           });
@@ -1401,6 +1563,7 @@
             '<span class="mono">' + fmt(t.start) + ' → ' + fmt(t.end) + '</span>' +
             '<button class="mini-btn" type="button">Khôi phục</button>';
           row.querySelector('button').addEventListener('click', function () {
+            pushUndo();
             t.removed = false;
             updateAll();
           });
@@ -1482,6 +1645,7 @@
       }
 
       $('btnShuffle').addEventListener('click', function () {
+        pushUndo();
         var visible = orderedTracks().map(function (t) { return t.id; });
         for (var i = visible.length - 1; i > 0; i--) {
           var j = Math.floor(Math.random() * (i + 1));
@@ -1493,11 +1657,12 @@
         updateSummary();
       });
       $('btnResetOrder').addEventListener('click', function () {
+        pushUndo();
         order = tracks.map(function (t) { return t.id; });
         renderList();
         updateSummary();
       });
-      $('btnRedetect').addEventListener('click', function () { stopPlayback(); detectTracks(false); updateAll(); });
+      $('btnRedetect').addEventListener('click', function () { stopPlayback(); pushUndo(); detectTracks(false); updateAll(); });
       $('btnPresetTight').addEventListener('click', function () {
         // Playlist nối sát: khoảng lặng rất ngắn và thường không lặng hẳn
         $('optThreshold').value = '-32';
@@ -1506,11 +1671,13 @@
         $('optDip').checked = true;
         syncOutputs();
         stopPlayback();
+        pushUndo();
         detectTracks(false);
         updateAll();
       });
       $('btnClearCuts').addEventListener('click', function () {
         stopPlayback();
+        pushUndo();
         tracks = [{ id: nextId++, start: 0, end: duration, name: tracks[0] ? tracks[0].name : 'Bài 1', removed: false }];
         order = tracks.map(function (t) { return t.id; });
         updateAll();
