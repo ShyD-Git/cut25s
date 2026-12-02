@@ -223,6 +223,14 @@
       .wave-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; font-size: 13px; color: var(--ink-soft); }
       .wave-legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 
+      /* ---------- Zoom sóng nhạc ---------- */
+      .zoom-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+      .zoom-bar input[type="range"] { flex: 1 1 130px; accent-color: var(--accent); min-height: 2.25rem; }
+      .zoom-label { font-size: 13px; color: var(--ink-soft); }
+      .pan-row { display: flex; gap: 10px; align-items: center; margin-top: 4px; }
+      .pan-row .pan-cap { font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+      .pan-row input[type="range"] { flex: 1 1 auto; accent-color: var(--accent); min-height: 2.25rem; }
+
       .transport { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
       .transport .clock { font-size: 15px; color: var(--ink-soft); }
       .transport .clock b { color: var(--ink); }
@@ -486,6 +494,18 @@
               <span><span class="sw" style="background:var(--accent)"></span>Vạch xanh = điểm cắt (kéo để dời)</span>
               <span><span class="sw" style="background:var(--ink)"></span>Vạch đen = vị trí con trỏ / đang phát</span>
               <span>Bấm lên sóng nhạc để đặt con trỏ</span>
+              <span>Cuộn chuột hoặc chụm 2 ngón tay trên sóng nhạc để phóng to</span>
+            </div>
+            <div class="zoom-bar">
+              <button class="mini-btn" id="btnZoomOut" type="button" aria-label="Thu nhỏ sóng nhạc">− Thu nhỏ</button>
+              <input type="range" id="zoomRange" min="0" max="100" step="1" value="0" aria-label="Mức phóng to sóng nhạc" />
+              <button class="mini-btn" id="btnZoomIn" type="button" aria-label="Phóng to sóng nhạc">+ Phóng to</button>
+              <button class="mini-btn" id="btnZoomReset" type="button">Toàn cảnh</button>
+              <span class="zoom-label mono" id="zoomLabel"></span>
+            </div>
+            <div class="pan-row hidden" id="panRow">
+              <span class="pan-cap">Kéo để xem đoạn khác:</span>
+              <input type="range" id="panRange" min="0" max="1000" step="1" value="0" aria-label="Cuộn ngang sóng nhạc khi đã phóng to" />
             </div>
           </div>
 
@@ -610,7 +630,7 @@
 
       <footer class="page-foot">
         Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất rồi nghe lại.
-        <p class="upd">Mã cập nhật: TBP-V3 · 02/12/2026</p>
+        <p class="upd">Mã cập nhật: TBP-V4 · 02/12/2026</p>
       </footer>
     </div>
 
@@ -630,6 +650,9 @@
       var order = [];               // [id...] thứ tự xuất / phát mới (gồm cả removed, lọc khi dùng)
       var nextId = 1;
       var cursorTime = 0;           // con trỏ trên sóng nhạc
+      var viewStart = 0;            // điểm bắt đầu của khung sóng đang xem (giây)
+      var viewSpan = 0;             // độ dài đoạn đang xem (giây); bằng duration = toàn cảnh
+      function curSpan() { return viewSpan > 0 ? viewSpan : duration; }
       var play = null;              // trạng thái phát hiện tại
       var rafId = null;
 
@@ -715,6 +738,8 @@
             sourceName = file.name;
             duration = buf.duration;
             cursorTime = 0;
+            viewStart = 0;
+            viewSpan = duration;
             computePeaksAndRms(buf);
             detectTracks(true);
             $('metaName').textContent = file.name;
@@ -885,11 +910,13 @@
         var colAccent = cs.getPropertyValue('--accent').trim() || '#0e8fd6';
         var colAlt = cs.getPropertyValue('--accent-alt').trim() || '#3a7ca8';
         var colInk = cs.getPropertyValue('--ink').trim() || '#222';
+        var vs = viewStart, vp = curSpan();
+        function tx(t) { return (t - vs) / vp * w; }
 
         // Nền từng đoạn (theo thứ tự gốc, đoạn bị loại thì xám)
         for (var i = 0; i < tracks.length; i++) {
           var t = tracks[i];
-          var x0 = t.start / duration * w, x1 = t.end / duration * w;
+          var x0 = tx(t.start), x1 = tx(t.end);
           ctx2d.fillStyle = t.removed ? 'rgba(128,120,105,0.18)' : (i % 2 === 0 ? 'rgba(14,143,214,0.10)' : 'rgba(58,124,168,0.13)');
           ctx2d.fillRect(x0, 0, Math.max(1, x1 - x0), h);
         }
@@ -897,7 +924,8 @@
         var mid = h / 2, amp = h / 2 - 8;
         ctx2d.fillStyle = colWave;
         for (var x = 0; x < w; x++) {
-          var bi = Math.floor(x / w * peaks.buckets);
+          var bi = Math.floor((vs + x / w * vp) / duration * peaks.buckets);
+          bi = clamp(bi, 0, peaks.buckets - 1);
           var mn = peaks.mins[bi], mx = peaks.maxs[bi];
           var y0 = mid - mx * amp, y1 = mid - mn * amp;
           ctx2d.fillRect(x, y0, 1, Math.max(1, y1 - y0));
@@ -907,13 +935,15 @@
         for (var n = 0; n < tracks.length; n++) {
           var tr = tracks[n];
           if (tr.removed) continue;
-          var tx = tr.start / duration * w + 5;
+          var nx = tx(tr.start) + 5;
+          if (nx < -16 || nx > w) continue;
           ctx2d.fillStyle = n % 2 === 0 ? colAccent : colAlt;
-          ctx2d.fillText(String(n + 1), tx, 14);
+          ctx2d.fillText(String(n + 1), nx, 14);
         }
         // Vạch cắt
         for (var c = 1; c < tracks.length; c++) {
-          var cx = tracks[c].start / duration * w;
+          var cx = tx(tracks[c].start);
+          if (cx < -8 || cx > w + 8) continue;
           ctx2d.strokeStyle = colAccent;
           ctx2d.lineWidth = 2;
           ctx2d.beginPath(); ctx2d.moveTo(cx, 0); ctx2d.lineTo(cx, h); ctx2d.stroke();
@@ -924,11 +954,11 @@
         // Vị trí đang phát
         var pt = currentPlayTime();
         if (pt !== null) {
-          var px = pt / duration * w;
+          var px = tx(pt);
           ctx2d.strokeStyle = colInk; ctx2d.lineWidth = 2;
           ctx2d.beginPath(); ctx2d.moveTo(px, 0); ctx2d.lineTo(px, h); ctx2d.stroke();
         } else if (cursorTime > 0) {
-          var qx = cursorTime / duration * w;
+          var qx = tx(cursorTime);
           ctx2d.strokeStyle = colInk; ctx2d.lineWidth = 1.5;
           ctx2d.setLineDash([5, 4]);
           ctx2d.beginPath(); ctx2d.moveTo(qx, 0); ctx2d.lineTo(qx, h); ctx2d.stroke();
@@ -938,11 +968,11 @@
 
       function canvasTime(e) {
         var r = canvas.getBoundingClientRect();
-        return clamp((e.clientX - r.left) / r.width, 0, 1) * duration;
+        return viewStart + clamp((e.clientX - r.left) / r.width, 0, 1) * curSpan();
       }
       function nearestCutIndex(t, pxTol) {
         var r = canvas.getBoundingClientRect();
-        var tol = pxTol / r.width * duration;
+        var tol = pxTol / r.width * curSpan();
         var best = -1, bestD = tol;
         for (var i = 1; i < tracks.length; i++) {
           var d = Math.abs(tracks[i].start - t);
@@ -951,12 +981,87 @@
         return best;
       }
 
+      /* ================= Zoom khung sóng nhạc ================= */
+      function syncZoomUI() {
+        var span = curSpan();
+        var zoomed = !!audioBuffer && span < duration - 0.001;
+        var minSpan = Math.min(2, duration || 2);
+        var maxZ = duration > 0 ? duration / minSpan : 1;
+        var z = span > 0 ? duration / span : 1;
+        $('zoomRange').value = maxZ > 1 ? Math.round(100 * Math.log(Math.max(1, z)) / Math.log(maxZ)) : 0;
+        $('btnZoomOut').disabled = !zoomed;
+        $('btnZoomReset').disabled = !zoomed;
+        $('btnZoomIn').disabled = !audioBuffer || span <= minSpan + 0.001;
+        $('panRow').classList.toggle('hidden', !zoomed);
+        if (zoomed) {
+          var maxStart = Math.max(0, duration - span);
+          $('panRange').value = maxStart > 0 ? Math.round(viewStart / maxStart * 1000) : 0;
+          $('zoomLabel').textContent = 'Đang xem ' + fmt(viewStart) + ' → ' + fmt(viewStart + span);
+        } else {
+          $('zoomLabel').textContent = audioBuffer ? 'Đang xem toàn bộ bài' : '';
+        }
+      }
+      function applyView(start, span) {
+        if (!duration) return;
+        var minSpan = Math.min(2, duration);
+        viewSpan = clamp(span, minSpan, duration);
+        viewStart = clamp(start, 0, Math.max(0, duration - viewSpan));
+        syncZoomUI();
+      }
+      function zoomAt(centerTime, factor) {
+        var span = curSpan();
+        var frac = span > 0 ? clamp((centerTime - viewStart) / span, 0, 1) : 0.5;
+        var ns = clamp(span * factor, Math.min(2, duration), duration);
+        applyView(centerTime - frac * ns, ns);
+        drawWave();
+      }
+      $('btnZoomIn').addEventListener('click', function () { if (audioBuffer) zoomAt(viewStart + curSpan() / 2, 0.55); });
+      $('btnZoomOut').addEventListener('click', function () { if (audioBuffer) zoomAt(viewStart + curSpan() / 2, 1 / 0.55); });
+      $('btnZoomReset').addEventListener('click', function () { if (audioBuffer) { applyView(0, duration); drawWave(); } });
+      $('zoomRange').addEventListener('input', function () {
+        if (!audioBuffer) return;
+        var minSpan = Math.min(2, duration);
+        var maxZ = duration / minSpan;
+        var z = Math.exp(Math.log(maxZ) * parseFloat($('zoomRange').value) / 100);
+        var ns = duration / Math.max(1, z);
+        var c = viewStart + curSpan() / 2;
+        applyView(c - ns / 2, ns);
+        drawWave();
+      });
+      $('panRange').addEventListener('input', function () {
+        if (!audioBuffer) return;
+        applyView(parseFloat($('panRange').value) / 1000 * Math.max(0, duration - curSpan()), curSpan());
+        drawWave();
+      });
+      canvas.addEventListener('wheel', function (e) {
+        if (!audioBuffer) return;
+        e.preventDefault();
+        zoomAt(canvasTime(e), e.deltaY < 0 ? 0.8 : 1.25);
+      }, { passive: false });
+
       var dragCut = -1;
+      var activePtrs = {};
+      var pinch = null;
+      function ptrList() { var out = []; for (var k in activePtrs) out.push(activePtrs[k]); return out; }
       canvas.addEventListener('pointerdown', function (e) {
         if (!audioBuffer) return;
+        activePtrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+        canvas.setPointerCapture(e.pointerId);
+        var pts = ptrList();
+        if (pts.length === 2) {
+          var r0 = canvas.getBoundingClientRect();
+          var midX0 = (pts[0].x + pts[1].x) / 2;
+          pinch = {
+            dist: Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)),
+            anchor: viewStart + clamp((midX0 - r0.left) / r0.width, 0, 1) * curSpan(),
+            span: curSpan()
+          };
+          dragCut = -1;
+          return;
+        }
+        if (pinch) return;
         var t = canvasTime(e);
         var ci = nearestCutIndex(t, 12);
-        canvas.setPointerCapture(e.pointerId);
         if (ci >= 0) {
           dragCut = ci;
         } else {
@@ -967,7 +1072,22 @@
         }
       });
       canvas.addEventListener('pointermove', function (e) {
-        if (dragCut < 0 || !audioBuffer) return;
+        if (!audioBuffer) return;
+        if (activePtrs[e.pointerId]) { activePtrs[e.pointerId].x = e.clientX; activePtrs[e.pointerId].y = e.clientY; }
+        if (pinch) {
+          var pts = ptrList();
+          if (pts.length === 2) {
+            var r = canvas.getBoundingClientRect();
+            var midX = (pts[0].x + pts[1].x) / 2;
+            var dist = Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+            var ns = clamp(pinch.span * pinch.dist / dist, Math.min(2, duration), duration);
+            var frac = clamp((midX - r.left) / r.width, 0, 1);
+            applyView(pinch.anchor - frac * ns, ns);
+            drawWave();
+          }
+          return;
+        }
+        if (dragCut < 0) return;
         var t = canvasTime(e);
         var prev = tracks[dragCut - 1], cur = tracks[dragCut], next = tracks[dragCut + 1];
         var lo = prev.start + 0.3, hi = (next ? next.start : duration) - 0.3;
@@ -980,8 +1100,13 @@
       function endCutDrag() {
         if (dragCut >= 0) { dragCut = -1; renderList(); updateSummary(); }
       }
-      canvas.addEventListener('pointerup', endCutDrag);
-      canvas.addEventListener('pointercancel', endCutDrag);
+      function endPointer(e) {
+        delete activePtrs[e.pointerId];
+        if (ptrList().length < 2) pinch = null;
+        endCutDrag();
+      }
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
 
       /* ================= Nhập tay thời gian con trỏ ================= */
       var cursorInput = $('cursorInput');
@@ -1092,7 +1217,13 @@
       function tick() {
         if (!play) return;
         var t = currentPlayTime();
-        if (t !== null) $('clockPlay').textContent = fmt(t);
+        if (t !== null) {
+          $('clockPlay').textContent = fmt(t);
+          // Đang zoom mà vị trí phát chạy khỏi khung xem thì trượt khung theo
+          if (viewSpan > 0 && viewSpan < duration && (t < viewStart || t > viewStart + viewSpan)) {
+            applyView(t - viewSpan * 0.08, viewSpan);
+          }
+        }
         markPlayingCards();
         drawWave();
         rafId = requestAnimationFrame(tick);
@@ -1600,6 +1731,7 @@
         updateSummary();
         drawWave();
         syncCursorInput();
+        syncZoomUI();
       }
 
       /* ================= Menu chuyển trang (Dương Đăng) ================= */
