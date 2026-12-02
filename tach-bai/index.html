@@ -304,6 +304,21 @@
       .dip-row input[type="checkbox"] { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: 0 0 auto; cursor: pointer; }
       .dip-row strong { color: var(--ink); }
 
+      /* ---------- Ô nhập số bài ---------- */
+      .count-setting { margin-bottom: 16px; }
+      .count-setting label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+      .count-setting input[type="number"] {
+        width: 200px; max-width: 100%;
+        font: inherit;
+        color: var(--ink);
+        background: var(--bg);
+        border: 1px solid var(--line-strong);
+        border-radius: 10px;
+        padding: 8px 10px;
+      }
+      .count-setting input[type="number"]:focus { border-color: var(--accent); outline: none; }
+      .count-setting .hint { font-size: 13px; color: var(--ink-faint); margin-top: 6px; max-width: 62ch; }
+
       /* ---------- Track list ---------- */
       .list-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
       .list-toolbar .spacer { flex: 1 1 auto; }
@@ -542,7 +557,12 @@
         <!-- ======= Dò khoảng lặng ======= -->
         <div class="panel">
           <h2>Dò khoảng lặng giữa các bài</h2>
-          <p class="panel-sub">Nếu tách thiếu bài: hạ ngưỡng lặng xuống hoặc giảm độ dài khoảng lặng tối thiểu. Nếu 1 bài bị cắt vụn: làm ngược lại, rồi bấm Dò lại. Playlist nối sát, khoảng lặng rất ngắn thì bấm sẵn nút “Kiểu playlist nối sát” bên dưới.</p>
+          <p class="panel-sub">Nếu tách thiếu bài: hạ ngưỡng lặng xuống hoặc giảm độ dài khoảng lặng tối thiểu. Nếu 1 bài bị cắt vụn: làm ngược lại, rồi bấm Dò lại. Playlist nối sát, khoảng lặng rất ngắn thì bấm sẵn nút “Kiểu playlist nối sát” bên dưới. Biết chắc playlist có mấy bài thì nhập vào ô Số bài ngay dưới đây — trang sẽ cắt đúng số đó.</p>
+          <div class="count-setting">
+            <label for="optCount">Số bài trong playlist (nếu Anh biết chắc)</label>
+            <input type="number" id="optCount" min="1" max="500" step="1" inputmode="numeric" placeholder="Để trống = tự dò" />
+            <div class="hint">Ví dụ playlist có 7 bài: nhập 7 rồi bấm “Dò lại điểm cắt” — trang chỉ giữ đúng 6 điểm cắt chắc nhất trong số các điểm nghi ngờ tìm được; nếu tìm chưa đủ 6 điểm, trang tự nới ngưỡng dò (lặng ngắn hơn, hụt âm nhẹ hơn cũng tính) tới khi đủ. Để trống thì dò tự do theo các ngưỡng bên dưới như trước.</div>
+          </div>
           <div class="settings-grid">
             <div class="setting">
               <label for="optThreshold">Ngưỡng lặng <output class="mono" id="outThreshold">−38 dB</output></label>
@@ -645,7 +665,7 @@
 
       <footer class="page-foot">
         Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất rồi nghe lại.
-        <p class="upd">Mã cập nhật: TBP-V6 · 02/12/2026</p>
+        <p class="upd">Mã cập nhật: TBP-V7 · 02/12/2026</p>
       </footer>
     </div>
 
@@ -845,31 +865,40 @@
         };
       }
 
-      function detectTracks(firstTime) {
-        var st = settings();
-        var thr = Math.pow(10, st.db / 20);
-        var minSilWin = Math.max(1, Math.round(st.minSilence / RMS_WIN));
-        // Mức tham chiếu quanh mỗi cửa sổ (trung vị RMS trong ±8 giây) để bắt chỗ
-        // "hụt âm": playlist nối sát không lặng hẳn, tiếng chỉ hụt xuống rõ so với xung quanh.
-        var ref = null;
-        if (st.dip && rmsArr && rmsArr.length) {
-          ref = new Float32Array(rmsArr.length);
-          var half = Math.round(8 / RMS_WIN);
-          var sample = [];
-          for (var ri = 0; ri < rmsArr.length; ri++) {
-            sample.length = 0;
-            var ra = Math.max(0, ri - half), rb = Math.min(rmsArr.length - 1, ri + half);
-            for (var rk = ra; rk <= rb; rk += 4) sample.push(rmsArr[rk]);
-            sample.sort(function (x, y) { return x - y; });
-            ref[ri] = sample.length ? sample[Math.floor(sample.length / 2)] : 0;
-          }
+      function targetCount() {
+        var v = parseInt($('optCount').value, 10);
+        if (!isFinite(v) || v < 1) return 0;
+        return Math.min(v, 500);
+      }
+
+      // Mức tham chiếu quanh mỗi cửa sổ (trung vị RMS trong ±8 giây) để bắt chỗ
+      // "hụt âm": playlist nối sát không lặng hẳn, tiếng chỉ hụt xuống rõ so với xung quanh.
+      function computeRefArr() {
+        var ref = new Float32Array(rmsArr.length);
+        var half = Math.round(8 / RMS_WIN);
+        var sample = [];
+        for (var ri = 0; ri < rmsArr.length; ri++) {
+          sample.length = 0;
+          var ra = Math.max(0, ri - half), rb = Math.min(rmsArr.length - 1, ri + half);
+          for (var rk = ra; rk <= rb; rk += 4) sample.push(rmsArr[rk]);
+          sample.sort(function (x, y) { return x - y; });
+          ref[ri] = sample.length ? sample[Math.floor(sample.length / 2)] : 0;
         }
+        return ref;
+      }
+
+      // Quét các khoảng lặng / hụt âm thành điểm cắt ứng viên. Mỗi ứng viên có
+      // "độ chắc": chỗ lặng nhất hụt càng sâu so với xung quanh thì càng chắc (0–1),
+      // khoảng lặng càng dài thì càng được ưu tiên khi độ chắc ngang nhau.
+      function collectCandidates(db, minSilenceSec, useDip, dipRatio, ref) {
+        var thr = Math.pow(10, db / 20);
+        var minSilWin = Math.max(1, Math.round(minSilenceSec / RMS_WIN));
         function isQuiet(i) {
           if (rmsArr[i] < thr) return true;
-          // Hụt xuống dưới ~22% mức xung quanh (≈ −13 dB) cũng coi là ranh giới
-          return !!(ref && ref[i] > 0 && rmsArr[i] < ref[i] * 0.22);
+          // Hụt xuống dưới dipRatio lần mức xung quanh cũng coi là ranh giới
+          return !!(useDip && ref && ref[i] > 0 && rmsArr[i] < ref[i] * dipRatio);
         }
-        var cuts = [];
+        var out = [];
         var runStart = -1, runMin = -1;
         for (var i = 0; i <= rmsArr.length; i++) {
           var quiet = i < rmsArr.length && isQuiet(i);
@@ -879,35 +908,109 @@
             if (i - runStart >= minSilWin) {
               // Cắt tại cửa sổ lặng nhất trong khoảng, không cắt giữa khoảng
               var cut = (runMin + 0.5) * RMS_WIN;
-              if (cut > 0.2 && cut < duration - 0.2) cuts.push(cut);
+              if (cut > 0.2 && cut < duration - 0.2) {
+                var base = ref && ref[runMin] > 0 ? ref[runMin] : thr;
+                out.push({
+                  time: cut,
+                  strength: base > 0 ? clamp(1 - rmsArr[runMin] / base, 0, 1) : 1,
+                  len: (i - runStart) * RMS_WIN
+                });
+              }
             }
             runStart = -1; runMin = -1;
           }
+        }
+        return out;
+      }
+
+      // Chọn đúng "need" điểm cắt chắc nhất, giữ khoảng cách tối thiểu giữa các
+      // điểm cắt và với 2 đầu file để không sinh ra đoạn vụn.
+      function pickTopCuts(cands, need, minGap) {
+        var sorted = cands.slice().sort(function (a, b) {
+          if (b.strength !== a.strength) return b.strength - a.strength;
+          return b.len - a.len;
+        });
+        var picked = [];
+        for (var i = 0; i < sorted.length && picked.length < need; i++) {
+          var c = sorted[i];
+          if (c.time < minGap || c.time > duration - minGap) continue;
+          var ok = true;
+          for (var j = 0; j < picked.length; j++) {
+            if (Math.abs(picked[j] - c.time) < minGap) { ok = false; break; }
+          }
+          if (ok) picked.push(c.time);
+        }
+        return picked.sort(function (a, b) { return a - b; });
+      }
+
+      function detectTracks(firstTime) {
+        var st = settings();
+        var thr = Math.pow(10, st.db / 20);
+        var ref = rmsArr && rmsArr.length ? computeRefArr() : null;
+        var target = targetCount();
+        var cuts = [];
+        var note = '', noteKind = 'ok';
+        if (target > 1) {
+          var need = target - 1;
+          // Có số bài đích: nới dần ngưỡng (ngưỡng lặng cao hơn, lặng ngắn hơn,
+          // hụt âm nhẹ hơn — và luôn dò cả hụt âm) tới khi gom đủ điểm cắt ứng
+          // viên, rồi chỉ giữ đúng "need" điểm chắc nhất.
+          var steps = [
+            { db: st.db, minSil: st.minSilence, ratio: 0.22 },
+            { db: Math.min(-10, st.db + 5), minSil: Math.max(0.2, st.minSilence * 0.7), ratio: 0.32 },
+            { db: Math.min(-8, st.db + 10), minSil: Math.max(0.15, st.minSilence * 0.5), ratio: 0.45 },
+            { db: -6, minSil: 0.15, ratio: 0.6 }
+          ];
+          var cands = [];
+          for (var si = 0; si < steps.length; si++) {
+            cands = collectCandidates(steps[si].db, steps[si].minSil, true, steps[si].ratio, ref);
+            if (cands.length >= need) break;
+          }
+          var gaps = [st.minTrack, Math.max(6, st.minTrack / 2), 3];
+          for (var gi = 0; gi < gaps.length; gi++) {
+            cuts = pickTopCuts(cands, need, gaps[gi]);
+            if (cuts.length >= need) break;
+          }
+          if (cuts.length >= need) {
+            note = 'Đã dò theo số bài Anh nhập: tách đúng ' + target + ' bài — giữ ' + need + ' điểm cắt chắc nhất trong ' + cands.length + ' điểm nghi ngờ tìm được. Anh nghe thử từng bài để kiểm tra điểm cắt.';
+          } else {
+            note = 'Đã nới ngưỡng dò hết cỡ mà chỉ tìm được ' + (cuts.length + 1) + ' bài, chưa đủ ' + target + ' bài như Anh nhập. Anh đặt con trỏ vào chỗ chuyển bài còn thiếu rồi bấm “Cắt tại con trỏ” để thêm tay, hoặc bấm Hoàn tác để quay lại.';
+            noteKind = 'info';
+          }
+        } else if (target === 1) {
+          cuts = [];
+          note = 'Đã để nguyên 1 bài theo số Anh nhập.';
+        } else {
+          cuts = collectCandidates(st.db, st.minSilence, st.dip, 0.22, ref).map(function (c) { return c.time; });
         }
         // Dựng đoạn từ các điểm cắt
         var bounds = [0].concat(cuts).concat([duration]);
         var segs = [];
         for (var b = 0; b < bounds.length - 1; b++) segs.push({ start: bounds[b], end: bounds[b + 1] });
-        // Bỏ đoạn hoàn toàn im lặng (đầu/cuối file hoặc lặng dài)
-        segs = segs.filter(function (sg) {
-          var w0 = Math.floor(sg.start / RMS_WIN), w1 = Math.min(rmsArr.length - 1, Math.ceil(sg.end / RMS_WIN));
-          var peak = 0;
-          for (var w = w0; w <= w1; w++) if (rmsArr[w] > peak) peak = rmsArr[w];
-          return peak >= thr;
-        });
-        // Gộp đoạn ngắn hơn minTrack vào đoạn kề trước (đoạn đầu thì gộp vào đoạn sau)
-        var merged = [];
-        for (var m = 0; m < segs.length; m++) {
-          var sg2 = segs[m];
-          if (merged.length && (sg2.end - sg2.start) < st.minTrack) {
-            merged[merged.length - 1].end = sg2.end;
-          } else if (merged.length && (merged[merged.length - 1].end - merged[merged.length - 1].start) < st.minTrack) {
-            merged[merged.length - 1].end = sg2.end;
-          } else {
-            merged.push({ start: sg2.start, end: sg2.end });
+        // Khi có số bài đích thì giữ nguyên đúng số đoạn đã chọn ở trên; chỉ khi
+        // dò tự do mới lọc đoạn im lặng và gộp đoạn ngắn như trước.
+        if (target <= 0) {
+          // Bỏ đoạn hoàn toàn im lặng (đầu/cuối file hoặc lặng dài)
+          segs = segs.filter(function (sg) {
+            var w0 = Math.floor(sg.start / RMS_WIN), w1 = Math.min(rmsArr.length - 1, Math.ceil(sg.end / RMS_WIN));
+            var peak = 0;
+            for (var w = w0; w <= w1; w++) if (rmsArr[w] > peak) peak = rmsArr[w];
+            return peak >= thr;
+          });
+          // Gộp đoạn ngắn hơn minTrack vào đoạn kề trước (đoạn đầu thì gộp vào đoạn sau)
+          var merged = [];
+          for (var m = 0; m < segs.length; m++) {
+            var sg2 = segs[m];
+            if (merged.length && (sg2.end - sg2.start) < st.minTrack) {
+              merged[merged.length - 1].end = sg2.end;
+            } else if (merged.length && (merged[merged.length - 1].end - merged[merged.length - 1].start) < st.minTrack) {
+              merged[merged.length - 1].end = sg2.end;
+            } else {
+              merged.push({ start: sg2.start, end: sg2.end });
+            }
           }
+          segs = merged;
         }
-        segs = merged;
         if (!segs.length) segs = [{ start: 0, end: duration }];
 
         // Ghép tên cũ theo vị trí bắt đầu gần nhất
@@ -929,7 +1032,8 @@
         });
         order = tracks.map(function (t) { return t.id; });
         if (!firstTime) {
-          setStatus($('loadStatus'), 'Đã dò lại: tách được ' + tracks.length + ' bài. Anh nghe thử từng bài để kiểm tra điểm cắt.', 'ok');
+          if (note) setStatus($('loadStatus'), note, noteKind);
+          else setStatus($('loadStatus'), 'Đã dò lại: tách được ' + tracks.length + ' bài. Anh nghe thử từng bài để kiểm tra điểm cắt.', 'ok');
         }
       }
 
@@ -1694,6 +1798,14 @@
         $(id).addEventListener('input', syncOutputs);
       });
       syncOutputs();
+      // Đổi số bài đích (hoặc xoá về trống) là dò lại ngay theo số đó
+      $('optCount').addEventListener('change', function () {
+        if (!audioBuffer) return;
+        stopPlayback();
+        pushUndo();
+        detectTracks(false);
+        updateAll();
+      });
 
       /* ================= Xuất file ================= */
       function exportSettings() {
