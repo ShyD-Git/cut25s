@@ -47,6 +47,10 @@ body{
   color:var(--text);
   line-height:1.5;
   -webkit-font-smoothing:antialiased;
+  /* Insurance: a stray over-wide row must clip, never stretch the layout
+     viewport — on phones an over-wide document makes the whole page
+     shrink to fit and look broken. */
+  overflow-x:clip;
 }
 a{color:var(--accent)}
 button{font-family:inherit}
@@ -125,10 +129,15 @@ button{font-family:inherit}
 .toolbar-actions{display:flex;gap:8px;flex-wrap:wrap}
 
 /* Segments */
-.list{display:grid;gap:10px}
+.list{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .seg{
   background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;
   display:flex;gap:12px;align-items:center;flex-wrap:wrap;
+  /* Grid items default to min-width:auto, so this row's min-content —
+     driven by the nowrap filename line — once stretched the whole page
+     wider than the phone screen. Pin the row to the column width and let
+     the filename truncate with its ellipsis instead. */
+  min-width:0;max-width:100%;
 }
 .seg-num{
   width:42px;height:42px;flex:0 0 42px;border-radius:12px;background:var(--text);color:var(--bg);
@@ -294,10 +303,11 @@ a.vibe-item:active{background:var(--surface-2)}
 .name-preview{
   display:flex;align-items:center;padding:8px 12px;border-radius:12px;background:var(--surface-2);
   font-family:"JetBrains Mono",monospace;font-size:12.5px;font-weight:600;word-break:break-all;
+  flex:1 1 160px;min-width:0;
 }
 .rename-hint{margin:8px 0 0;color:var(--muted);font-size:12.5px;line-height:1.5}
 .rename-hint b{color:var(--text)}
-.seg-file{display:block;margin-top:2px;font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--accent);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg-file{display:block;margin-top:2px;font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--accent);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 </style>
 </head>
 <body>
@@ -426,7 +436,7 @@ a.vibe-item:active{background:var(--surface-2)}
   </div>
   <p class="note">File dài thì lần cắt đầu lâu hơn vài giây. Đoạn MP3 đã cắt đúng độ dài từng đoạn nên ghép vào CapCut không còn dư đuôi.</p>
   <footer class="foot">
-    <p class="upd">Mã cập nhật: CN25S-V23 · 02/12/2026</p>
+    <p class="upd">Mã cập nhật: CN25S-V24 · 02/12/2026</p>
   </footer>
 </div>
 
