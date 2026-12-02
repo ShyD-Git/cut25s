@@ -1,0 +1,1524 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Tách Bài Playlist</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+
+      :root {
+        --bg: #e9f2f9;
+        --bg-raise: #ffffff;
+        --bg-sink: #dcebf6;
+        --tint: #eef6fc;
+        --ink: #0d2b40;
+        --ink-soft: #4f6f88;
+        --ink-faint: #7d9ab0;
+        --line: #cfe1ef;
+        --line-strong: #a9cbe3;
+        --accent: #0e8fd6;
+        --accent-strong: #0a74b1;
+        --accent-soft: rgba(14, 143, 214, 0.12);
+        --accent-alt: #3a7ca8;
+        --accent-alt-soft: rgba(58, 124, 168, 0.13);
+        --danger: #c23b2e;
+        --wave: #5b87a6;
+        --shadow: 0 1px 2px rgba(13, 60, 95, 0.06), 0 10px 26px rgba(13, 60, 95, 0.07);
+        --radius: 16px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a141f;
+          --bg-raise: #101e2c;
+          --bg-sink: #0c1826;
+          --tint: #132635;
+          --ink: #e7f2fa;
+          --ink-soft: #a9c2d6;
+          --ink-faint: #6f8ca3;
+          --line: #21394f;
+          --line-strong: #33536f;
+          --accent: #3aa9e8;
+          --accent-strong: #63bdf1;
+          --accent-soft: rgba(58, 169, 232, 0.16);
+          --accent-alt: #7cc0ea;
+          --accent-alt-soft: rgba(124, 192, 234, 0.14);
+          --danger: #e88a7d;
+          --wave: #5f87a5;
+          --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 10px 28px rgba(0,0,0,0.35);
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+        font-size: 16px;
+        line-height: 1.55;
+      }
+      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+
+      .wrap { max-width: 800px; margin: 0 auto; padding: 22px 16px 64px; }
+
+      /* ---------- Đầu trang kiểu chung 3 web ---------- */
+      header.page-head { padding: 6px 2px 18px; }
+      header.page-head h1 {
+        margin: 0;
+        font-size: clamp(30px, 6vw, 42px);
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+      }
+      header.page-head h1 .hl { color: var(--accent); }
+      .byline { margin-top: 4px; color: var(--ink-soft); font-size: 15px; }
+      .author-menu { position: relative; display: inline-block; }
+      .author-btn {
+        appearance: none;
+        background: none;
+        border: none;
+        color: var(--accent);
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+        padding: 2px 4px;
+        border-radius: 6px;
+        min-height: 0;
+      }
+      .author-btn:hover { color: var(--accent-strong); }
+      .author-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .author-btn .caret { font-size: 11px; }
+      .author-pop {
+        position: absolute;
+        top: calc(100% + 8px);
+        left: 0;
+        z-index: 60;
+        min-width: 248px;
+        background: var(--bg-raise);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+        padding: 6px;
+      }
+      .author-pop a, .author-pop .current {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 9px 12px;
+        border-radius: 9px;
+        font-size: 14.5px;
+        font-weight: 600;
+        color: var(--ink);
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .author-pop a:hover { background: var(--accent-soft); }
+      .author-pop .current { color: var(--accent); cursor: default; }
+      .author-pop .current em { font-style: normal; font-weight: 500; font-size: 12.5px; color: var(--ink-faint); }
+      header.page-head .lede { margin: 12px 0 0; color: var(--ink-soft); max-width: 62ch; }
+      header.page-head .lede strong { color: var(--ink); }
+
+      .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+      .pill {
+        background: var(--bg-raise);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 5px 13px;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--ink-soft);
+      }
+      .pill b { color: var(--accent); font-weight: 700; }
+      .pill .dot { color: var(--accent); margin-right: 2px; }
+
+      /* ---------- Drop zone ---------- */
+      .dropzone {
+        border: 2px dashed var(--line-strong);
+        border-radius: var(--radius);
+        background: var(--bg-raise);
+        padding: 30px 20px 24px;
+        text-align: center;
+        cursor: pointer;
+        transition: border-color .15s, background .15s;
+      }
+      .dropzone:hover, .dropzone:focus-visible { border-color: var(--accent); outline: none; }
+      .dropzone.dragging { border-color: var(--accent); background: var(--accent-soft); }
+      .dropzone .dz-tile {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 56px; height: 56px;
+        margin: 0 auto 14px;
+        border-radius: 14px;
+        background: var(--accent);
+        color: #fff;
+      }
+      .dropzone .dz-title { font-weight: 700; font-size: 19px; margin: 0 0 4px; }
+      .dropzone .dz-sub { color: var(--ink-soft); margin: 0 0 16px; font-size: 14.5px; }
+      .dropzone .dz-btn { pointer-events: none; }
+      .dropzone .dz-formats {
+        margin: 16px 0 0;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ink-faint);
+      }
+      .dropzone input[type="file"] { display: none; }
+
+      .note-box {
+        margin-top: 14px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--bg-raise);
+        padding: 12px 16px;
+        color: var(--ink-soft);
+        font-size: 14px;
+      }
+      .note-box strong { color: var(--ink); }
+
+      /* ---------- Panels ---------- */
+      .panel {
+        background: var(--bg-raise);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 16px;
+        margin-top: 18px;
+      }
+      .panel h2 {
+        margin: 0 0 4px;
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .panel .panel-sub { margin: 0 0 12px; color: var(--ink-soft); font-size: 14px; }
+
+      .file-meta { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; }
+      .file-meta .fname { font-weight: 700; word-break: break-all; }
+      .file-meta .fstat { color: var(--ink-soft); font-size: 14px; }
+      .file-meta .fstat b { color: var(--ink); font-weight: 600; }
+
+      /* ---------- Waveform ---------- */
+      .wave-wrap { margin-top: 14px; }
+      canvas#wave {
+        display: block;
+        width: 100%;
+        height: 132px;
+        border-radius: 10px;
+        background: var(--tint);
+        border: 1px solid var(--line);
+        touch-action: none;
+        cursor: crosshair;
+      }
+      .wave-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; font-size: 13px; color: var(--ink-soft); }
+      .wave-legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+      .transport { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+      .transport .clock { font-size: 15px; color: var(--ink-soft); }
+      .transport .clock b { color: var(--ink); }
+
+      /* ---------- Buttons ---------- */
+      .btn {
+        appearance: none;
+        border: 1px solid var(--line-strong);
+        background: var(--bg-raise);
+        color: var(--ink);
+        font: inherit;
+        font-weight: 600;
+        font-size: 15px;
+        border-radius: 999px;
+        padding: 8px 18px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        justify-content: center;
+        transition: background .12s, border-color .12s, transform .05s;
+      }
+      .btn:hover { border-color: var(--ink-faint); }
+      .btn:active { transform: translateY(1px); }
+      .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+      .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .btn.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+      .btn.ghost { background: transparent; }
+      .btn.small { font-size: 14px; padding: 5px 12px; }
+      .btn.danger-ghost { color: var(--danger); }
+      .icon-btn {
+        appearance: none;
+        border: 1px solid var(--line);
+        background: var(--bg-raise);
+        color: var(--ink);
+        width: 40px; height: 40px;
+        border-radius: 10px;
+        cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center;
+        flex: 0 0 auto;
+      }
+      .icon-btn:hover { border-color: var(--ink-faint); }
+      .icon-btn:disabled { opacity: .4; cursor: not-allowed; }
+      .icon-btn.playing { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+      /* ---------- Settings ---------- */
+      .settings-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+      @media (min-width: 720px) { .settings-grid { grid-template-columns: 1fr 1fr 1fr; } }
+      .setting label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+      .setting label output { color: var(--accent); font-weight: 700; }
+      .setting input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 2.25rem; }
+      .setting .hint { font-size: 13px; color: var(--ink-faint); margin-top: 2px; }
+      .settings-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+
+      /* ---------- Track list ---------- */
+      .list-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+      .list-toolbar .spacer { flex: 1 1 auto; }
+      .list-toolbar .count { color: var(--ink-soft); font-size: 14px; }
+
+      .track-list { display: flex; flex-direction: column; gap: 10px; }
+      .track {
+        display: flex;
+        gap: 10px;
+        align-items: stretch;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--tint);
+        padding: 10px;
+        position: relative;
+      }
+      .track.is-playing { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+      .track.dragging-card { opacity: .85; z-index: 5; box-shadow: var(--shadow); }
+      .track .stripe { flex: 0 0 6px; border-radius: 4px; background: var(--accent); }
+      .track.alt .stripe { background: var(--accent-alt); }
+      .track .drag-handle {
+        flex: 0 0 auto;
+        display: flex; align-items: center;
+        color: var(--ink-faint);
+        cursor: grab;
+        padding: 0 2px;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .track .drag-handle:active { cursor: grabbing; }
+      .track .main { flex: 1 1 auto; min-width: 0; }
+      .track .name-row { display: flex; gap: 8px; align-items: center; }
+      .track .pos {
+        flex: 0 0 auto;
+        font-weight: 800;
+        font-size: 14px;
+        color: var(--bg);
+        background: var(--ink);
+        border-radius: 8px;
+        min-width: 34px; height: 34px;
+        display: inline-flex; align-items: center; justify-content: center;
+        padding: 0 6px;
+      }
+      .track input.name {
+        flex: 1 1 auto;
+        min-width: 0;
+        font: inherit;
+        font-weight: 600;
+        color: var(--ink);
+        background: var(--bg-raise);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 8px;
+      }
+      .track input.name:focus { border-color: var(--accent); outline: none; }
+      .track .meta { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 6px; font-size: 13.5px; color: var(--ink-soft); }
+      .track .meta .range { color: var(--ink); font-weight: 500; }
+      .track .actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+      .track .move-col { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+      .mini-btn {
+        appearance: none;
+        border: 1px solid var(--line);
+        background: var(--bg-raise);
+        color: var(--ink-soft);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 4px 12px;
+        cursor: pointer;
+        display: inline-flex; align-items: center; gap: 5px;
+        min-height: 2.25rem;
+      }
+      .mini-btn:hover { color: var(--ink); border-color: var(--ink-faint); }
+      .mini-btn:disabled { opacity: .4; cursor: not-allowed; }
+      .mini-btn.danger { color: var(--danger); }
+
+      .removed-box { margin-top: 14px; border-top: 1px dashed var(--line-strong); padding-top: 12px; }
+      .removed-box h3 { margin: 0 0 8px; font-size: 14px; color: var(--ink-soft); font-weight: 600; }
+      .removed-item { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 0; font-size: 14px; color: var(--ink-soft); }
+      .removed-item .rname { font-weight: 600; color: var(--ink); }
+
+      .empty-state { text-align: center; color: var(--ink-soft); padding: 26px 10px; border: 1px dashed var(--line-strong); border-radius: 12px; }
+
+      /* ---------- Export ---------- */
+      .export-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+      @media (min-width: 720px) { .export-grid { grid-template-columns: 1fr 1fr 1fr; } }
+      .field label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+      .field select, .field input[type="text"] {
+        width: 100%;
+        font: inherit;
+        color: var(--ink);
+        background: var(--bg);
+        border: 1px solid var(--line-strong);
+        border-radius: 10px;
+        padding: 8px 10px;
+      }
+      .field select:focus, .field input[type="text"]:focus { border-color: var(--accent); outline: none; }
+      .export-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+      .export-summary { margin-top: 10px; font-size: 14px; color: var(--ink-soft); }
+
+      .status {
+        margin-top: 14px;
+        font-size: 14.5px;
+        border-radius: 10px;
+        padding: 10px 14px;
+        display: none;
+      }
+      .status.show { display: block; }
+      .status.info { background: var(--accent-soft); color: var(--ink); }
+      .status.error { background: rgba(194, 59, 46, 0.12); color: var(--danger); }
+      .status.ok { background: var(--accent-alt-soft); color: var(--ink); }
+      progress { width: 100%; height: 10px; margin-top: 12px; accent-color: var(--accent); display: none; }
+      progress.show { display: block; }
+
+      .hidden { display: none !important; }
+
+      /* ---------- 3 bước + chân trang ---------- */
+      .steps { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 18px; }
+      @media (min-width: 720px) { .steps { grid-template-columns: 1fr 1fr 1fr; } }
+      .step {
+        background: var(--bg-raise);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 14px 16px;
+      }
+      .step h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
+      .step h3 .n { color: var(--accent); }
+      .step p { margin: 0; color: var(--ink-soft); font-size: 14px; }
+      footer.page-foot { margin-top: 18px; color: var(--ink-faint); font-size: 13.5px; }
+      footer.page-foot .upd { margin: 14px 0 0; text-align: center; font-size: 11px; font-family: "JetBrains Mono", monospace; letter-spacing: .03em; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="page-head">
+        <h1>Tách bài <span class="hl">Playlist</span></h1>
+        <div class="byline">Vibe Code by
+          <span class="author-menu">
+            <button class="author-btn" id="authorBtn" type="button" aria-haspopup="true" aria-expanded="false">Dương Đăng <span class="caret">▾</span></button>
+            <span class="author-pop hidden" id="authorPop" role="menu">
+              <a href="https://shyd-git.github.io/cut25s/" role="menuitem">Cắt nhạc 25 giây</a>
+              <a href="https://shyd-git.github.io/cut25s/xao-tron/" role="menuitem">Xáo trộn nhạc</a>
+              <a href="https://shyd-git.github.io/cut25s/cat-video/" role="menuitem">Cắt video</a>
+              <a href="https://shyd-git.github.io/cut25s/ghep-nhac/" role="menuitem">Ghép nhạc</a>
+              <span class="current" role="menuitem" aria-current="page">Tách bài Playlist <em>đang mở</em></span>
+            </span>
+          </span>
+        </div>
+        <p class="lede">Thả vào <strong>1 file nhạc dài gồm nhiều bài nối nhau</strong> — trang tự dò khoảng lặng giữa các bài để tách ra từng bài, Anh <strong>xáo trộn hoặc kéo đổi thứ tự</strong> rồi xuất lại thành 1 file mới, hoặc tải riêng từng bài.</p>
+        <div class="pills">
+          <span class="pill"><span class="dot">●</span> Xử lý ngay trên máy</span>
+          <span class="pill">Tách theo <b>khoảng lặng</b></span>
+          <span class="pill">Xuất <b>MP3</b> / <b>WAV</b></span>
+          <span class="pill">Trên PC: <b>tải về trực tiếp</b></span>
+        </div>
+      </header>
+
+      <!-- ======= Nạp file ======= -->
+      <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Chọn file nhạc dài">
+        <span class="dz-tile">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
+          </svg>
+        </span>
+        <p class="dz-title">Kéo thả file nhạc vào đây</p>
+        <p class="dz-sub">hoặc bấm nút bên dưới để chọn file</p>
+        <span class="btn primary dz-btn">+ Chọn file nhạc</span>
+        <p class="dz-formats">Hỗ trợ MP3 · M4A · WAV · OGG — file dài nên mở trang bằng Wi-Fi ở lần đầu</p>
+        <input type="file" id="fileInput" accept="audio/*,.mp3,.m4a,.wav,.ogg,.opus,.flac,.aac" />
+      </div>
+
+      <div class="note-box">
+        <strong>Cách trang nhận diện từng bài:</strong> dò những đoạn im lặng (khoảng lặng) giữa các bài và cắt tại đó — trang <strong>không</strong> nhận diện được tên bài kiểu Shazam. Bài nào nối liền không có khoảng lặng sẽ bị gộp chung; Anh chỉnh lại ngưỡng lặng bên dưới hoặc tự kéo/thêm điểm cắt trên sóng nhạc. Tên bài Anh tự đặt lại trong danh sách.
+      </div>
+
+      <div class="status" id="loadStatus" role="status"></div>
+
+      <!-- ======= Trình sửa ======= -->
+      <section id="editor" class="hidden">
+        <div class="panel">
+          <div class="file-meta">
+            <span class="fname" id="metaName">—</span>
+            <span class="fstat">Tổng dài: <b class="mono" id="metaDuration">—</b></span>
+            <span class="fstat">Đã tách: <b id="metaCount">0</b> bài</span>
+            <span class="fstat" id="metaFormat"></span>
+          </div>
+
+          <div class="wave-wrap">
+            <canvas id="wave" aria-label="Sóng nhạc — bấm để đặt con trỏ, kéo vạch xanh để dời điểm cắt"></canvas>
+            <div class="wave-legend">
+              <span><span class="sw" style="background:var(--accent)"></span>Vạch xanh = điểm cắt (kéo để dời)</span>
+              <span><span class="sw" style="background:var(--ink)"></span>Vạch đen = vị trí con trỏ / đang phát</span>
+              <span>Bấm lên sóng nhạc để đặt con trỏ</span>
+            </div>
+          </div>
+
+          <div class="transport">
+            <button class="btn primary" id="btnPlayAll" type="button">▶ Phát từ đầu</button>
+            <button class="btn" id="btnPlayCursor" type="button">Phát từ con trỏ</button>
+            <button class="btn" id="btnStop" type="button" disabled>Dừng</button>
+            <button class="btn ghost" id="btnSplitCursor" type="button">✂ Cắt tại con trỏ</button>
+            <span class="clock mono">Con trỏ: <b id="clockCursor">00:00.00</b> · Đang phát: <b id="clockPlay">—</b></span>
+          </div>
+        </div>
+
+        <!-- ======= Dò khoảng lặng ======= -->
+        <div class="panel">
+          <h2>Dò khoảng lặng giữa các bài</h2>
+          <p class="panel-sub">Nếu tách thiếu bài: hạ ngưỡng lặng xuống hoặc giảm độ dài khoảng lặng tối thiểu. Nếu 1 bài bị cắt vụn: làm ngược lại, rồi bấm Dò lại.</p>
+          <div class="settings-grid">
+            <div class="setting">
+              <label for="optThreshold">Ngưỡng lặng <output class="mono" id="outThreshold">−38 dB</output></label>
+              <input type="range" id="optThreshold" min="-55" max="-18" step="1" value="-38" />
+              <div class="hint">Âm lượng dưới mức này được coi là im lặng. Số càng thấp càng khó tính là lặng.</div>
+            </div>
+            <div class="setting">
+              <label for="optMinSilence">Khoảng lặng tối thiểu <output class="mono" id="outMinSilence">1,2 giây</output></label>
+              <input type="range" id="optMinSilence" min="0.4" max="4" step="0.1" value="1.2" />
+              <div class="hint">Đoạn lặng phải dài ít nhất chừng này mới được coi là ranh giới giữa 2 bài.</div>
+            </div>
+            <div class="setting">
+              <label for="optMinTrack">Bài ngắn nhất <output class="mono" id="outMinTrack">20 giây</output></label>
+              <input type="range" id="optMinTrack" min="5" max="90" step="1" value="20" />
+              <div class="hint">Đoạn nào ngắn hơn mức này sẽ tự gộp vào bài kề bên (tránh cắt vụn đoạn dạo đầu / kết thúc).</div>
+            </div>
+          </div>
+          <div class="settings-actions">
+            <button class="btn primary" id="btnRedetect" type="button">Dò lại điểm cắt</button>
+            <button class="btn" id="btnClearCuts" type="button">Xoá hết điểm cắt (để 1 bài)</button>
+          </div>
+        </div>
+
+        <!-- ======= Danh sách bài ======= -->
+        <div class="panel">
+          <h2>Thứ tự phát mới</h2>
+          <p class="panel-sub">Kéo tay cầm ☰ (hoặc dùng nút ▲ ▼) để đổi vị trí, sửa tên bài ngay trong ô tên. Thứ tự này là thứ tự khi xuất file.</p>
+          <div class="list-toolbar">
+            <button class="btn primary" id="btnShuffle" type="button">🎲 Xáo trộn ngẫu nhiên</button>
+            <button class="btn" id="btnPlayOrder" type="button">▶ Nghe thử thứ tự mới</button>
+            <button class="btn ghost" id="btnResetOrder" type="button">Về thứ tự gốc</button>
+            <span class="spacer"></span>
+            <span class="count" id="listCount"></span>
+          </div>
+          <div class="track-list" id="trackList"></div>
+          <div class="empty-state hidden" id="emptyState">Chưa có bài nào. Bấm “Dò lại điểm cắt” hoặc đặt con trỏ rồi bấm “Cắt tại con trỏ”.</div>
+          <div class="removed-box hidden" id="removedBox">
+            <h3>Đoạn đã loại bỏ (không xuất ra file)</h3>
+            <div id="removedList"></div>
+          </div>
+        </div>
+
+        <!-- ======= Xuất file ======= -->
+        <div class="panel">
+          <h2>Xuất file</h2>
+          <p class="panel-sub">Xuất tất cả bài theo đúng thứ tự ở danh sách trên thành 1 file, hoặc tải riêng từng bài.</p>
+          <div class="export-grid">
+            <div class="field">
+              <label for="expFormat">Định dạng</label>
+              <select id="expFormat">
+                <option value="mp3-320">MP3 · 320 kbps</option>
+                <option value="mp3-192" selected>MP3 · 192 kbps</option>
+                <option value="mp3-128">MP3 · 128 kbps</option>
+                <option value="wav">WAV (không nén)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="expGap">Khoảng lặng giữa các bài khi ghép</label>
+              <select id="expGap">
+                <option value="0" selected>0 giây (nối liền)</option>
+                <option value="0.01">0,01 giây</option>
+                <option value="0.5">0,5 giây</option>
+                <option value="1">1 giây</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="expName">Tên file khi xuất</label>
+              <input type="text" id="expName" value="playlist-da-xao-tron" />
+            </div>
+          </div>
+          <div class="export-actions">
+            <button class="btn primary" id="btnExportAll" type="button">Xuất 1 file theo thứ tự mới</button>
+            <button class="btn" id="btnExportEach" type="button">Tải riêng từng bài</button>
+          </div>
+          <p class="export-summary" id="exportSummary"></p>
+          <progress id="exportProgress" max="100" value="0"></progress>
+          <div class="status" id="exportStatus" role="status"></div>
+        </div>
+      </section>
+
+      <div class="steps">
+        <div class="step">
+          <h3><span class="n">1.</span> Nạp file dài</h3>
+          <p>Thả 1 file gồm nhiều bài nối nhau vào trang.</p>
+        </div>
+        <div class="step">
+          <h3><span class="n">2.</span> Dò khoảng lặng</h3>
+          <p>Trang tự tách thành từng bài. Tách chưa đúng thì chỉnh ngưỡng lặng hoặc kéo điểm cắt trên sóng nhạc.</p>
+        </div>
+        <div class="step">
+          <h3><span class="n">3.</span> Xáo trộn &amp; xuất file</h3>
+          <p>Kéo đổi thứ tự hoặc bấm Xáo trộn, rồi xuất 1 file mới hoặc tải riêng từng bài để lưu.</p>
+        </div>
+      </div>
+
+      <footer class="page-foot">
+        Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất rồi nghe lại.
+        <p class="upd">Mã cập nhật: TBP-V2 · 02/12/2026</p>
+      </footer>
+    </div>
+
+    <script>
+    (function () {
+      'use strict';
+
+      /* ================= Trạng thái ================= */
+      var audioCtx = null;          // AudioContext dùng để phát + giải mã
+      var audioBuffer = null;       // AudioBuffer của file gốc
+      var sourceName = '';          // tên file gốc
+      var duration = 0;             // tổng giây
+      var peaks = null;             // {mins, maxs, buckets}
+      var rmsArr = null;            // RMS theo cửa sổ 0,05s
+      var RMS_WIN = 0.05;
+      var tracks = [];              // [{id,start,end,name,removed}] — luôn xếp theo start
+      var order = [];               // [id...] thứ tự xuất / phát mới (gồm cả removed, lọc khi dùng)
+      var nextId = 1;
+      var cursorTime = 0;           // con trỏ trên sóng nhạc
+      var play = null;              // trạng thái phát hiện tại
+      var rafId = null;
+
+      var $ = function (id) { return document.getElementById(id); };
+      var dropzone = $('dropzone'), fileInput = $('fileInput');
+      var canvas = $('wave'), ctx2d = canvas.getContext('2d');
+
+      /* ================= Tiện ích ================= */
+      function fmt(t) {
+        if (!isFinite(t) || t < 0) t = 0;
+        var m = Math.floor(t / 60), s = t - m * 60;
+        var ss = s.toFixed(2);
+        if (ss.length < 5) ss = '0' + ss;
+        return (m < 10 ? '0' + m : '' + m) + ':' + ss;
+      }
+      function fmtDur(t) {
+        var m = Math.floor(t / 60), s = Math.round(t - m * 60);
+        if (s === 60) { m += 1; s = 0; }
+        return m + ' phút ' + (s < 10 ? '0' + s : s) + ' giây';
+      }
+      function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+      function safeFileName(s) {
+        s = String(s || '').trim().replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '-');
+        return s || 'bai-hat';
+      }
+      function setStatus(el, msg, kind) {
+        el.textContent = msg;
+        el.className = 'status show ' + (kind || 'info');
+      }
+      function clearStatus(el) { el.className = 'status'; el.textContent = ''; }
+      function trackById(id) {
+        for (var i = 0; i < tracks.length; i++) if (tracks[i].id === id) return tracks[i];
+        return null;
+      }
+      function activeTracks() { return tracks.filter(function (t) { return !t.removed; }); }
+      function orderedTracks() {
+        var out = [];
+        for (var i = 0; i < order.length; i++) {
+          var t = trackById(order[i]);
+          if (t && !t.removed) out.push(t);
+        }
+        return out;
+      }
+      function ensureCtx() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      }
+
+      /* ================= Nạp file ================= */
+      dropzone.addEventListener('click', function () { fileInput.click(); });
+      dropzone.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+      });
+      ['dragenter', 'dragover'].forEach(function (ev) {
+        dropzone.addEventListener(ev, function (e) { e.preventDefault(); dropzone.classList.add('dragging'); });
+      });
+      ['dragleave', 'drop'].forEach(function (ev) {
+        dropzone.addEventListener(ev, function (e) { e.preventDefault(); dropzone.classList.remove('dragging'); });
+      });
+      dropzone.addEventListener('drop', function (e) {
+        var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) loadFile(f);
+      });
+      fileInput.addEventListener('change', function () {
+        if (fileInput.files && fileInput.files[0]) loadFile(fileInput.files[0]);
+        fileInput.value = '';
+      });
+
+      function loadFile(file) {
+        stopPlayback();
+        setStatus($('loadStatus'), 'Đang đọc file “' + file.name + '”… File dài có thể mất vài giây.', 'info');
+        var reader = new FileReader();
+        reader.onload = function () {
+          var ctx = ensureCtx();
+          ctx.decodeAudioData(reader.result, function (buf) {
+            audioBuffer = buf;
+            sourceName = file.name;
+            duration = buf.duration;
+            cursorTime = 0;
+            computePeaksAndRms(buf);
+            detectTracks(true);
+            $('metaName').textContent = file.name;
+            $('metaDuration').textContent = fmt(duration) + ' (' + fmtDur(duration) + ')';
+            $('metaFormat').textContent = buf.sampleRate + ' Hz · ' + buf.numberOfChannels + ' kênh';
+            $('editor').classList.remove('hidden');
+            clearStatus($('loadStatus'));
+            updateAll();
+            $('editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, function () {
+            setStatus($('loadStatus'), 'Không đọc được file này. Trang chỉ mở được file nhạc phổ biến (MP3, M4A, WAV, OGG…). Anh thử chuyển file sang MP3 rồi thả lại.', 'error');
+          });
+        };
+        reader.onerror = function () {
+          setStatus($('loadStatus'), 'Đọc file bị lỗi. Anh thử chọn lại file.', 'error');
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      function computePeaksAndRms(buf) {
+        var buckets = 3600;
+        var ch0 = buf.getChannelData(0);
+        var ch1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : ch0;
+        var len = ch0.length;
+        var per = Math.max(1, Math.floor(len / buckets));
+        var mins = new Float32Array(buckets), maxs = new Float32Array(buckets);
+        for (var i = 0; i < buckets; i++) {
+          var mn = 1, mx = -1, st = i * per, en = Math.min(len, st + per);
+          for (var j = st; j < en; j += 4) {
+            var v = (ch0[j] + ch1[j]) * 0.5;
+            if (v < mn) mn = v;
+            if (v > mx) mx = v;
+          }
+          mins[i] = mn; maxs[i] = mx;
+        }
+        peaks = { mins: mins, maxs: maxs, buckets: buckets };
+
+        var winSamples = Math.max(1, Math.round(RMS_WIN * buf.sampleRate));
+        var nWin = Math.ceil(len / winSamples);
+        rmsArr = new Float32Array(nWin);
+        for (var w = 0; w < nWin; w++) {
+          var s0 = w * winSamples, s1 = Math.min(len, s0 + winSamples), sum = 0, cnt = 0;
+          for (var k = s0; k < s1; k += 8) {
+            var x = (ch0[k] + ch1[k]) * 0.5;
+            sum += x * x; cnt++;
+          }
+          rmsArr[w] = cnt ? Math.sqrt(sum / cnt) : 0;
+        }
+      }
+
+      /* ================= Dò khoảng lặng ================= */
+      function settings() {
+        return {
+          db: parseFloat($('optThreshold').value),
+          minSilence: parseFloat($('optMinSilence').value),
+          minTrack: parseFloat($('optMinTrack').value)
+        };
+      }
+
+      function detectTracks(firstTime) {
+        var st = settings();
+        var thr = Math.pow(10, st.db / 20);
+        var minSilWin = Math.max(1, Math.round(st.minSilence / RMS_WIN));
+        var cuts = [];
+        var runStart = -1;
+        for (var i = 0; i <= rmsArr.length; i++) {
+          var silent = i < rmsArr.length && rmsArr[i] < thr;
+          if (silent && runStart < 0) runStart = i;
+          if (!silent && runStart >= 0) {
+            if (i - runStart >= minSilWin) {
+              var mid = (runStart + i) / 2 * RMS_WIN;
+              if (mid > 0.2 && mid < duration - 0.2) cuts.push(mid);
+            }
+            runStart = -1;
+          }
+        }
+        // Dựng đoạn từ các điểm cắt
+        var bounds = [0].concat(cuts).concat([duration]);
+        var segs = [];
+        for (var b = 0; b < bounds.length - 1; b++) segs.push({ start: bounds[b], end: bounds[b + 1] });
+        // Bỏ đoạn hoàn toàn im lặng (đầu/cuối file hoặc lặng dài)
+        segs = segs.filter(function (sg) {
+          var w0 = Math.floor(sg.start / RMS_WIN), w1 = Math.min(rmsArr.length - 1, Math.ceil(sg.end / RMS_WIN));
+          var peak = 0;
+          for (var w = w0; w <= w1; w++) if (rmsArr[w] > peak) peak = rmsArr[w];
+          return peak >= thr;
+        });
+        // Gộp đoạn ngắn hơn minTrack vào đoạn kề trước (đoạn đầu thì gộp vào đoạn sau)
+        var merged = [];
+        for (var m = 0; m < segs.length; m++) {
+          var sg2 = segs[m];
+          if (merged.length && (sg2.end - sg2.start) < st.minTrack) {
+            merged[merged.length - 1].end = sg2.end;
+          } else if (merged.length && (merged[merged.length - 1].end - merged[merged.length - 1].start) < st.minTrack) {
+            merged[merged.length - 1].end = sg2.end;
+          } else {
+            merged.push({ start: sg2.start, end: sg2.end });
+          }
+        }
+        segs = merged;
+        if (!segs.length) segs = [{ start: 0, end: duration }];
+
+        // Ghép tên cũ theo vị trí bắt đầu gần nhất
+        var old = tracks;
+        tracks = segs.map(function (sg3, idx) {
+          var name = '', best = null, bestD = 2.5;
+          for (var o = 0; o < old.length; o++) {
+            var d = Math.abs(old[o].start - sg3.start);
+            if (d < bestD) { bestD = d; best = old[o]; }
+          }
+          if (best) name = best.name;
+          return {
+            id: nextId++,
+            start: sg3.start,
+            end: sg3.end,
+            name: name || ('Bài ' + (idx + 1)),
+            removed: false
+          };
+        });
+        order = tracks.map(function (t) { return t.id; });
+        if (!firstTime) {
+          setStatus($('loadStatus'), 'Đã dò lại: tách được ' + tracks.length + ' bài. Anh nghe thử từng bài để kiểm tra điểm cắt.', 'ok');
+        }
+      }
+
+      /* ================= Sóng nhạc ================= */
+      function sizeCanvas() {
+        var r = canvas.getBoundingClientRect();
+        var dpr = window.devicePixelRatio || 1;
+        var w = Math.max(50, Math.round(r.width)), h = 132;
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+        }
+        return { w: w, h: h, dpr: dpr };
+      }
+
+      function drawWave() {
+        if (!audioBuffer || !peaks) return;
+        var s = sizeCanvas(), w = s.w, h = s.h;
+        ctx2d.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
+        ctx2d.clearRect(0, 0, w, h);
+        var cs = getComputedStyle(document.documentElement);
+        var colWave = cs.getPropertyValue('--wave').trim() || '#888';
+        var colAccent = cs.getPropertyValue('--accent').trim() || '#0e8fd6';
+        var colAlt = cs.getPropertyValue('--accent-alt').trim() || '#3a7ca8';
+        var colInk = cs.getPropertyValue('--ink').trim() || '#222';
+
+        // Nền từng đoạn (theo thứ tự gốc, đoạn bị loại thì xám)
+        for (var i = 0; i < tracks.length; i++) {
+          var t = tracks[i];
+          var x0 = t.start / duration * w, x1 = t.end / duration * w;
+          ctx2d.fillStyle = t.removed ? 'rgba(128,120,105,0.18)' : (i % 2 === 0 ? 'rgba(14,143,214,0.10)' : 'rgba(58,124,168,0.13)');
+          ctx2d.fillRect(x0, 0, Math.max(1, x1 - x0), h);
+        }
+        // Sóng
+        var mid = h / 2, amp = h / 2 - 8;
+        ctx2d.fillStyle = colWave;
+        for (var x = 0; x < w; x++) {
+          var bi = Math.floor(x / w * peaks.buckets);
+          var mn = peaks.mins[bi], mx = peaks.maxs[bi];
+          var y0 = mid - mx * amp, y1 = mid - mn * amp;
+          ctx2d.fillRect(x, y0, 1, Math.max(1, y1 - y0));
+        }
+        // Số thứ tự gốc của từng đoạn
+        ctx2d.font = '600 11px "Be Vietnam Pro", sans-serif';
+        for (var n = 0; n < tracks.length; n++) {
+          var tr = tracks[n];
+          if (tr.removed) continue;
+          var tx = tr.start / duration * w + 5;
+          ctx2d.fillStyle = n % 2 === 0 ? colAccent : colAlt;
+          ctx2d.fillText(String(n + 1), tx, 14);
+        }
+        // Vạch cắt
+        for (var c = 1; c < tracks.length; c++) {
+          var cx = tracks[c].start / duration * w;
+          ctx2d.strokeStyle = colAccent;
+          ctx2d.lineWidth = 2;
+          ctx2d.beginPath(); ctx2d.moveTo(cx, 0); ctx2d.lineTo(cx, h); ctx2d.stroke();
+          ctx2d.fillStyle = colAccent;
+          ctx2d.beginPath();
+          ctx2d.moveTo(cx - 6, 0); ctx2d.lineTo(cx + 6, 0); ctx2d.lineTo(cx, 9); ctx2d.closePath(); ctx2d.fill();
+        }
+        // Vị trí đang phát
+        var pt = currentPlayTime();
+        if (pt !== null) {
+          var px = pt / duration * w;
+          ctx2d.strokeStyle = colInk; ctx2d.lineWidth = 2;
+          ctx2d.beginPath(); ctx2d.moveTo(px, 0); ctx2d.lineTo(px, h); ctx2d.stroke();
+        } else if (cursorTime > 0) {
+          var qx = cursorTime / duration * w;
+          ctx2d.strokeStyle = colInk; ctx2d.lineWidth = 1.5;
+          ctx2d.setLineDash([5, 4]);
+          ctx2d.beginPath(); ctx2d.moveTo(qx, 0); ctx2d.lineTo(qx, h); ctx2d.stroke();
+          ctx2d.setLineDash([]);
+        }
+      }
+
+      function canvasTime(e) {
+        var r = canvas.getBoundingClientRect();
+        return clamp((e.clientX - r.left) / r.width, 0, 1) * duration;
+      }
+      function nearestCutIndex(t, pxTol) {
+        var r = canvas.getBoundingClientRect();
+        var tol = pxTol / r.width * duration;
+        var best = -1, bestD = tol;
+        for (var i = 1; i < tracks.length; i++) {
+          var d = Math.abs(tracks[i].start - t);
+          if (d < bestD) { bestD = d; best = i; }
+        }
+        return best;
+      }
+
+      var dragCut = -1;
+      canvas.addEventListener('pointerdown', function (e) {
+        if (!audioBuffer) return;
+        var t = canvasTime(e);
+        var ci = nearestCutIndex(t, 12);
+        canvas.setPointerCapture(e.pointerId);
+        if (ci >= 0) {
+          dragCut = ci;
+        } else {
+          cursorTime = t;
+          $('clockCursor').textContent = fmt(cursorTime);
+          if (play && play.mode === 'file') startFilePlayback(cursorTime);
+          drawWave();
+        }
+      });
+      canvas.addEventListener('pointermove', function (e) {
+        if (dragCut < 0 || !audioBuffer) return;
+        var t = canvasTime(e);
+        var prev = tracks[dragCut - 1], cur = tracks[dragCut], next = tracks[dragCut + 1];
+        var lo = prev.start + 0.3, hi = (next ? next.start : duration) - 0.3;
+        var nt = clamp(t, lo, hi);
+        cur.start = nt; prev.end = nt;
+        cursorTime = nt;
+        $('clockCursor').textContent = fmt(cursorTime);
+        drawWave();
+      });
+      function endCutDrag() {
+        if (dragCut >= 0) { dragCut = -1; renderList(); updateSummary(); }
+      }
+      canvas.addEventListener('pointerup', endCutDrag);
+      canvas.addEventListener('pointercancel', endCutDrag);
+
+      /* ================= Phát nhạc ================= */
+      function currentPlayTime() {
+        if (!play) return null;
+        var el = audioCtx.currentTime - play.startedAt;
+        if (play.mode === 'file' || play.mode === 'track') {
+          var t = play.offset + el;
+          return t <= play.until ? t : null;
+        }
+        if (play.mode === 'sequence') {
+          var acc = 0;
+          for (var i = 0; i < play.segments.length; i++) {
+            var sg = play.segments[i];
+            var len = sg.end - sg.start;
+            if (el < acc + len) return sg.start + (el - acc);
+            acc += len + play.gap;
+          }
+          return null;
+        }
+        return null;
+      }
+      function currentSequenceTrackId() {
+        if (!play || play.mode !== 'sequence') return null;
+        var el = audioCtx.currentTime - play.startedAt, acc = 0;
+        for (var i = 0; i < play.segments.length; i++) {
+          var len = play.segments[i].end - play.segments[i].start;
+          if (el < acc + len) return play.segments[i].id;
+          acc += len + play.gap;
+        }
+        return null;
+      }
+
+      function stopPlayback() {
+        if (play) {
+          play.dead = true;
+          play.sources.forEach(function (src) {
+            try { src.onended = null; src.stop(); } catch (e) {}
+          });
+          play = null;
+        }
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        $('btnStop').disabled = true;
+        $('clockPlay').textContent = '—';
+        markPlayingCards();
+        drawWave();
+      }
+
+      function beginPlay(state) {
+        stopPlayback();
+        play = state;
+        $('btnStop').disabled = false;
+        var last = state.sources[state.sources.length - 1];
+        last.onended = function () {
+          if (play === state && !state.dead) stopPlayback();
+        };
+        tick();
+      }
+
+      function tick() {
+        if (!play) return;
+        var t = currentPlayTime();
+        if (t !== null) $('clockPlay').textContent = fmt(t);
+        markPlayingCards();
+        drawWave();
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function markPlayingCards() {
+        var playingId = null;
+        if (play) {
+          if (play.mode === 'track') playingId = play.trackId;
+          else if (play.mode === 'sequence') playingId = currentSequenceTrackId();
+        }
+        var cards = document.querySelectorAll('.track');
+        for (var i = 0; i < cards.length; i++) {
+          var id = parseInt(cards[i].getAttribute('data-id'), 10);
+          cards[i].classList.toggle('is-playing', id === playingId);
+          var btn = cards[i].querySelector('.js-preview');
+          if (btn) {
+            var isThis = play && play.mode === 'track' && play.trackId === id;
+            btn.classList.toggle('playing', !!isThis);
+            btn.innerHTML = isThis ? '⏸' : '▶';
+            btn.setAttribute('aria-label', isThis ? 'Dừng nghe thử' : 'Nghe thử bài này');
+          }
+        }
+      }
+
+      function startFilePlayback(from) {
+        var ctx = ensureCtx();
+        var src = ctx.createBufferSource();
+        src.buffer = audioBuffer;
+        src.connect(ctx.destination);
+        src.start(0, from, Math.max(0.05, duration - from));
+        beginPlay({ mode: 'file', sources: [src], startedAt: ctx.currentTime, offset: from, until: duration, dead: false });
+      }
+
+      function startTrackPlayback(track) {
+        var ctx = ensureCtx();
+        var src = ctx.createBufferSource();
+        src.buffer = audioBuffer;
+        src.connect(ctx.destination);
+        src.start(0, track.start, Math.max(0.05, track.end - track.start));
+        beginPlay({ mode: 'track', sources: [src], startedAt: ctx.currentTime, offset: track.start, until: track.end, trackId: track.id, dead: false });
+      }
+
+      function startSequencePlayback() {
+        var list = orderedTracks();
+        if (!list.length) return;
+        var ctx = ensureCtx();
+        var gap = 0.35;
+        var sources = [], at = ctx.currentTime + 0.06, acc = 0;
+        list.forEach(function (t) {
+          var src = ctx.createBufferSource();
+          src.buffer = audioBuffer;
+          src.connect(ctx.destination);
+          src.start(at + acc, t.start, Math.max(0.05, t.end - t.start));
+          sources.push(src);
+          acc += (t.end - t.start) + gap;
+        });
+        beginPlay({ mode: 'sequence', sources: sources, startedAt: at, segments: list.map(function (t) { return { id: t.id, start: t.start, end: t.end }; }), gap: gap, dead: false });
+      }
+
+      $('btnPlayAll').addEventListener('click', function () { if (audioBuffer) startFilePlayback(0); });
+      $('btnPlayCursor').addEventListener('click', function () { if (audioBuffer) startFilePlayback(cursorTime); });
+      $('btnStop').addEventListener('click', stopPlayback);
+      $('btnPlayOrder').addEventListener('click', function () {
+        if (!orderedTracks().length) return;
+        if (play && play.mode === 'sequence') stopPlayback(); else startSequencePlayback();
+      });
+
+      /* ================= Cắt / gộp thủ công ================= */
+      $('btnSplitCursor').addEventListener('click', function () {
+        if (!audioBuffer) return;
+        if (cursorTime <= 0.05 || cursorTime >= duration - 0.05) {
+          setStatus($('loadStatus'), 'Hãy bấm lên sóng nhạc để đặt con trỏ vào giữa một bài trước, rồi mới bấm Cắt.', 'error');
+          return;
+        }
+        for (var i = 0; i < tracks.length; i++) {
+          var t = tracks[i];
+          if (cursorTime > t.start + 0.15 && cursorTime < t.end - 0.15) {
+            var second = { id: nextId++, start: cursorTime, end: t.end, name: 'Bài ' + (tracks.length + 1), removed: t.removed };
+            t.end = cursorTime;
+            tracks.splice(i + 1, 0, second);
+            var oi = order.indexOf(t.id);
+            if (oi >= 0) order.splice(oi + 1, 0, second.id); else order.push(second.id);
+            clearStatus($('loadStatus'));
+            updateAll();
+            return;
+          }
+        }
+        setStatus($('loadStatus'), 'Con trỏ đang nằm quá sát điểm cắt có sẵn nên không cắt thêm được.', 'error');
+      });
+
+      function mergeWithNext(track) {
+        var i = tracks.indexOf(track);
+        if (i < 0 || i >= tracks.length - 1) return;
+        var nx = tracks[i + 1];
+        track.end = nx.end;
+        tracks.splice(i + 1, 1);
+        order = order.filter(function (id) { return id !== nx.id; });
+        updateAll();
+      }
+
+      /* ================= Danh sách bài ================= */
+      function renderList() {
+        var list = $('trackList');
+        list.innerHTML = '';
+        var ordered = orderedTracks();
+        $('emptyState').classList.toggle('hidden', ordered.length > 0);
+        $('listCount').textContent = ordered.length ? (ordered.length + ' bài · tổng ' + fmt(ordered.reduce(function (a, t) { return a + (t.end - t.start); }, 0))) : '';
+        $('metaCount').textContent = activeTracks().length;
+
+        ordered.forEach(function (t, idx) {
+          var card = document.createElement('div');
+          card.className = 'track' + (idx % 2 === 1 ? ' alt' : '');
+          card.setAttribute('data-id', t.id);
+          var naturalIdx = tracks.indexOf(t);
+          card.innerHTML =
+            '<div class="stripe"></div>' +
+            '<div class="drag-handle" title="Kéo để đổi vị trí" aria-label="Kéo để đổi vị trí">' +
+              '<svg width="14" height="22" viewBox="0 0 14 22" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="1.8"/><circle cx="10" cy="4" r="1.8"/><circle cx="4" cy="11" r="1.8"/><circle cx="10" cy="11" r="1.8"/><circle cx="4" cy="18" r="1.8"/><circle cx="10" cy="18" r="1.8"/></svg>' +
+            '</div>' +
+            '<div class="main">' +
+              '<div class="name-row">' +
+                '<span class="pos">' + (idx + 1) + '</span>' +
+                '<input class="name" type="text" value="' + esc(t.name) + '" aria-label="Tên bài" />' +
+              '</div>' +
+              '<div class="meta">' +
+                '<span class="range mono">' + fmt(t.start) + ' → ' + fmt(t.end) + '</span>' +
+                '<span>Dài: <span class="mono">' + fmt(t.end - t.start) + '</span></span>' +
+                '<span>Bài gốc số ' + (naturalIdx + 1) + '</span>' +
+              '</div>' +
+              '<div class="actions">' +
+                '<button class="icon-btn js-preview" type="button" aria-label="Nghe thử bài này">▶</button>' +
+                '<button class="mini-btn js-down1" type="button">Tải bài này</button>' +
+                (naturalIdx < tracks.length - 1 && !tracks[naturalIdx + 1].removed ? '<button class="mini-btn js-merge" type="button">Gộp với bài sau</button>' : '') +
+                '<button class="mini-btn danger js-remove" type="button">Loại bỏ</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="move-col">' +
+              '<button class="icon-btn js-up" type="button" aria-label="Đưa lên trước" ' + (idx === 0 ? 'disabled' : '') + '>▲</button>' +
+              '<button class="icon-btn js-down" type="button" aria-label="Đưa xuống sau" ' + (idx === ordered.length - 1 ? 'disabled' : '') + '>▼</button>' +
+            '</div>';
+
+          card.querySelector('.name').addEventListener('change', function (e) {
+            t.name = e.target.value.trim() || t.name;
+            e.target.value = t.name;
+            updateSummary();
+          });
+          card.querySelector('.js-preview').addEventListener('click', function () {
+            if (play && play.mode === 'track' && play.trackId === t.id) stopPlayback();
+            else startTrackPlayback(t);
+          });
+          card.querySelector('.js-down1').addEventListener('click', function () { exportSingle(t); });
+          var mg = card.querySelector('.js-merge');
+          if (mg) mg.addEventListener('click', function () { stopPlayback(); mergeWithNext(t); });
+          card.querySelector('.js-remove').addEventListener('click', function () {
+            if (play && play.mode === 'track' && play.trackId === t.id) stopPlayback();
+            t.removed = true;
+            updateAll();
+          });
+          card.querySelector('.js-up').addEventListener('click', function () { moveInOrder(t.id, -1); });
+          card.querySelector('.js-down').addEventListener('click', function () { moveInOrder(t.id, 1); });
+          attachDrag(card, t);
+          list.appendChild(card);
+        });
+
+        // Đoạn đã loại bỏ
+        var removed = tracks.filter(function (t) { return t.removed; });
+        $('removedBox').classList.toggle('hidden', removed.length === 0);
+        var rl = $('removedList');
+        rl.innerHTML = '';
+        removed.forEach(function (t) {
+          var row = document.createElement('div');
+          row.className = 'removed-item';
+          row.innerHTML = '<span class="rname">' + esc(t.name) + '</span>' +
+            '<span class="mono">' + fmt(t.start) + ' → ' + fmt(t.end) + '</span>' +
+            '<button class="mini-btn" type="button">Khôi phục</button>';
+          row.querySelector('button').addEventListener('click', function () {
+            t.removed = false;
+            updateAll();
+          });
+          rl.appendChild(row);
+        });
+        markPlayingCards();
+      }
+
+      function moveInOrder(id, dir) {
+        var visible = orderedTracks().map(function (t) { return t.id; });
+        var i = visible.indexOf(id);
+        var j = i + dir;
+        if (i < 0 || j < 0 || j >= visible.length) return;
+        var tmp = visible[i]; visible[i] = visible[j]; visible[j] = tmp;
+        var removedIds = order.filter(function (x) { return visible.indexOf(x) < 0; });
+        order = visible.concat(removedIds);
+        renderList();
+        updateSummary();
+      }
+
+      /* Kéo thả đổi thứ tự bằng Pointer Events (chuột + cảm ứng) */
+      function attachDrag(card, track) {
+        var handle = card.querySelector('.drag-handle');
+        handle.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          var listEl = $('trackList');
+          var cards = Array.prototype.slice.call(listEl.children);
+          var startY = e.clientY;
+          var startIdx = cards.indexOf(card);
+          var heights = cards.map(function (c) { return c.getBoundingClientRect().height + 10; });
+          card.classList.add('dragging-card');
+          handle.setPointerCapture(e.pointerId);
+          var curIdx = startIdx;
+          function onMove(ev) {
+            var dy = ev.clientY - startY;
+            card.style.transform = 'translateY(' + dy + 'px)';
+            var acc = 0, target = startIdx;
+            // tính vị trí đích theo độ lệch
+            var centerOffset = dy;
+            var pos = 0;
+            for (var i = 0; i < cards.length; i++) {
+              if (i === startIdx) continue;
+            }
+            // cách đơn giản: đếm số thẻ mà tâm thẻ kéo đã vượt qua
+            var myCenter = cards[startIdx].getBoundingClientRect().top + heights[startIdx] / 2 + dy - (cards[startIdx].getBoundingClientRect().top - cards[startIdx].getBoundingClientRect().top);
+            target = startIdx;
+            var before = 0;
+            for (var k = 0; k < cards.length; k++) {
+              if (k === startIdx) continue;
+              var r = cards[k].getBoundingClientRect();
+              var cMid = r.top + r.height / 2;
+              var draggedMid = card.getBoundingClientRect().top + card.getBoundingClientRect().height / 2;
+              if (k < startIdx && draggedMid < cMid) target = Math.min(target, k);
+              if (k > startIdx && draggedMid > cMid) target = Math.max(target, k);
+              before++;
+            }
+            curIdx = target;
+          }
+          function onUp() {
+            handle.removeEventListener('pointermove', onMove);
+            handle.removeEventListener('pointerup', onUp);
+            handle.removeEventListener('pointercancel', onUp);
+            card.classList.remove('dragging-card');
+            card.style.transform = '';
+            if (curIdx !== startIdx) {
+              var visible = orderedTracks().map(function (t) { return t.id; });
+              var moved = visible.splice(startIdx, 1)[0];
+              visible.splice(curIdx, 0, moved);
+              var rest = order.filter(function (x) { return visible.indexOf(x) < 0; });
+              order = visible.concat(rest);
+            }
+            renderList();
+            updateSummary();
+          }
+          handle.addEventListener('pointermove', onMove);
+          handle.addEventListener('pointerup', onUp);
+          handle.addEventListener('pointercancel', onUp);
+        });
+      }
+
+      $('btnShuffle').addEventListener('click', function () {
+        var visible = orderedTracks().map(function (t) { return t.id; });
+        for (var i = visible.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = visible[i]; visible[i] = visible[j]; visible[j] = tmp;
+        }
+        var rest = order.filter(function (x) { return visible.indexOf(x) < 0; });
+        order = visible.concat(rest);
+        renderList();
+        updateSummary();
+      });
+      $('btnResetOrder').addEventListener('click', function () {
+        order = tracks.map(function (t) { return t.id; });
+        renderList();
+        updateSummary();
+      });
+      $('btnRedetect').addEventListener('click', function () { stopPlayback(); detectTracks(false); updateAll(); });
+      $('btnClearCuts').addEventListener('click', function () {
+        stopPlayback();
+        tracks = [{ id: nextId++, start: 0, end: duration, name: tracks[0] ? tracks[0].name : 'Bài 1', removed: false }];
+        order = tracks.map(function (t) { return t.id; });
+        updateAll();
+      });
+
+      /* Đồng bộ nhãn giá trị slider */
+      function syncOutputs() {
+        var st = settings();
+        $('outThreshold').textContent = '−' + Math.abs(st.db) + ' dB';
+        $('outMinSilence').textContent = String(st.minSilence).replace('.', ',') + ' giây';
+        $('outMinTrack').textContent = st.minTrack + ' giây';
+      }
+      ['optThreshold', 'optMinSilence', 'optMinTrack'].forEach(function (id) {
+        $(id).addEventListener('input', syncOutputs);
+      });
+      syncOutputs();
+
+      /* ================= Xuất file ================= */
+      function exportSettings() {
+        var f = $('expFormat').value;
+        return {
+          isMp3: f.indexOf('mp3') === 0,
+          bitrate: f === 'mp3-320' ? 320 : f === 'mp3-128' ? 128 : 192,
+          ext: f === 'wav' ? 'wav' : 'mp3',
+          gap: parseFloat($('expGap').value)
+        };
+      }
+
+      function sliceBuffer(seg) {
+        var sr = audioBuffer.sampleRate;
+        var s0 = Math.floor(seg.start * sr), s1 = Math.min(audioBuffer.length, Math.ceil(seg.end * sr));
+        var len = Math.max(1, s1 - s0);
+        var out = (audioCtx || ensureCtx()).createBuffer(audioBuffer.numberOfChannels, len, sr);
+        for (var ch = 0; ch < audioBuffer.numberOfChannels; ch++) {
+          out.getChannelData(ch).set(audioBuffer.getChannelData(ch).subarray(s0, s1));
+        }
+        return out;
+      }
+
+      function renderMergedBuffer(list, gapSec, onDone) {
+        var sr = audioBuffer.sampleRate;
+        var ch = Math.min(2, audioBuffer.numberOfChannels);
+        var gapSamples = Math.round(gapSec * sr);
+        var total = 0;
+        list.forEach(function (t, i) {
+          total += Math.ceil((t.end - t.start) * sr) + (i > 0 ? gapSamples : 0);
+        });
+        var off = new OfflineAudioContext(ch, Math.max(1, total), sr);
+        var pos = 0;
+        list.forEach(function (t, i) {
+          if (i > 0) pos += gapSamples;
+          var src = off.createBufferSource();
+          src.buffer = audioBuffer;
+          src.connect(off.destination);
+          src.start(pos / sr, t.start, t.end - t.start);
+          pos += Math.ceil((t.end - t.start) * sr);
+        });
+        off.startRendering().then(onDone);
+      }
+
+      function encodeWav(buf) {
+        var nCh = Math.min(2, buf.numberOfChannels), sr = buf.sampleRate, len = buf.length;
+        var bytes = 44 + len * nCh * 2;
+        var ab = new ArrayBuffer(bytes), v = new DataView(ab);
+        function ws(off, s) { for (var i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); }
+        ws(0, 'RIFF'); v.setUint32(4, bytes - 8, true); ws(8, 'WAVEfmt ');
+        v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, nCh, true);
+        v.setUint32(24, sr, true); v.setUint32(28, sr * nCh * 2, true);
+        v.setUint16(32, nCh * 2, true); v.setUint16(34, 16, true);
+        ws(36, 'data'); v.setUint32(40, len * nCh * 2, true);
+        var chans = [];
+        for (var c = 0; c < nCh; c++) chans.push(buf.getChannelData(c));
+        var off = 44;
+        for (var i = 0; i < len; i++) {
+          for (var c2 = 0; c2 < nCh; c2++) {
+            var s = clamp(chans[c2][i], -1, 1);
+            v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            off += 2;
+          }
+        }
+        return new Blob([ab], { type: 'audio/wav' });
+      }
+
+      function encodeMp3(buf, bitrate) {
+        if (typeof lamejs === 'undefined' || !lamejs.Mp3Encoder) return null;
+        var nCh = Math.min(2, buf.numberOfChannels), sr = buf.sampleRate;
+        var enc = new lamejs.Mp3Encoder(nCh, sr, bitrate);
+        var left = buf.getChannelData(0);
+        var right = nCh > 1 ? buf.getChannelData(1) : left;
+        var parts = [], block = 1152;
+        function to16(data, s, e) {
+          var out = new Int16Array(e - s);
+          for (var i = s; i < e; i++) {
+            var x = clamp(data[i], -1, 1);
+            out[i - s] = x < 0 ? x * 0x8000 : x * 0x7FFF;
+          }
+          return out;
+        }
+        for (var i = 0; i < buf.length; i += block) {
+          var e = Math.min(buf.length, i + block);
+          var d = nCh > 1 ? enc.encodeBuffer(to16(left, i, e), to16(right, i, e)) : enc.encodeBuffer(to16(left, i, e));
+          if (d.length) parts.push(d);
+        }
+        var end = enc.flush();
+        if (end.length) parts.push(end);
+        return new Blob(parts, { type: 'audio/mpeg' });
+      }
+
+      function encodeBuffer(buf, es) {
+        return es.isMp3 ? encodeMp3(buf, es.bitrate) : encodeWav(buf);
+      }
+
+      function deliver(blob, filename) {
+        var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        if (coarse && navigator.canShare) {
+          try {
+            var file = new File([blob], filename, { type: blob.type });
+            if (navigator.canShare({ files: [file] })) {
+              navigator.share({ files: [file] }).catch(function () { downloadBlob(blob, filename); });
+              return;
+            }
+          } catch (e) {}
+        }
+        downloadBlob(blob, filename);
+      }
+      function downloadBlob(blob, filename) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      }
+
+      function setExportBusy(busy) {
+        $('btnExportAll').disabled = busy;
+        $('btnExportEach').disabled = busy;
+        $('exportProgress').classList.toggle('show', busy);
+        if (busy) $('exportProgress').value = 30; else $('exportProgress').value = 0;
+      }
+
+      function exportSingle(track) {
+        var es = exportSettings();
+        setStatus($('exportStatus'), 'Đang xuất bài “' + track.name + '”…', 'info');
+        var buf = sliceBuffer(track);
+        var blob = encodeBuffer(buf, es);
+        if (!blob) {
+          setStatus($('exportStatus'), 'Không tải được bộ mã hoá MP3 (cần mạng ở lần mở trang đầu). Anh chọn định dạng WAV rồi xuất lại.', 'error');
+          return;
+        }
+        deliver(blob, safeFileName(track.name) + '.' + es.ext);
+        setStatus($('exportStatus'), 'Đã xuất bài “' + track.name + '”.', 'ok');
+      }
+
+      $('btnExportAll').addEventListener('click', function () {
+        var list = orderedTracks();
+        if (!list.length) return;
+        var es = exportSettings();
+        stopPlayback();
+        setExportBusy(true);
+        clearStatus($('exportStatus'));
+        renderMergedBuffer(list, es.gap, function (rendered) {
+          $('exportProgress').value = 70;
+          setTimeout(function () {
+            var blob = encodeBuffer(rendered, es);
+            setExportBusy(false);
+            if (!blob) {
+              setStatus($('exportStatus'), 'Không tải được bộ mã hoá MP3 (cần mạng ở lần mở trang đầu). Anh chọn định dạng WAV rồi xuất lại.', 'error');
+              return;
+            }
+            var name = safeFileName($('expName').value) + '.' + es.ext;
+            deliver(blob, name);
+            setStatus($('exportStatus'), 'Đã xuất file “' + name + '” gồm ' + list.length + ' bài theo thứ tự mới.', 'ok');
+          }, 30);
+        });
+      });
+
+      $('btnExportEach').addEventListener('click', function () {
+        var list = orderedTracks();
+        if (!list.length) return;
+        var es = exportSettings();
+        setStatus($('exportStatus'), 'Đang xuất ' + list.length + ' file riêng… Trên điện thoại, trang sẽ mở bảng Chia sẻ cho từng bài.', 'info');
+        var i = 0;
+        function next() {
+          if (i >= list.length) {
+            setStatus($('exportStatus'), 'Đã xuất xong ' + list.length + ' bài riêng.', 'ok');
+            return;
+          }
+          var t = list[i];
+          var blob = encodeBuffer(sliceBuffer(t), es);
+          if (!blob) {
+            setStatus($('exportStatus'), 'Không tải được bộ mã hoá MP3. Anh chọn định dạng WAV rồi xuất lại.', 'error');
+            return;
+          }
+          var prefix = (i + 1 < 10 ? '0' : '') + (i + 1) + '-';
+          deliver(blob, prefix + safeFileName(t.name) + '.' + es.ext);
+          i++;
+          setTimeout(next, 700);
+        }
+        next();
+      });
+
+      /* ================= Cập nhật chung ================= */
+      function updateSummary() {
+        var list = orderedTracks();
+        var total = list.reduce(function (a, t) { return a + (t.end - t.start); }, 0);
+        $('exportSummary').textContent = list.length
+          ? 'File xuất ra sẽ gồm ' + list.length + ' bài, dài khoảng ' + fmt(total) + ' (chưa tính khoảng lặng ghép thêm).'
+          : 'Chưa có bài nào để xuất.';
+        $('btnExportAll').disabled = !list.length;
+        $('btnExportEach').disabled = !list.length;
+        $('btnShuffle').disabled = list.length < 2;
+        $('btnPlayOrder').disabled = !list.length;
+      }
+      function updateAll() {
+        renderList();
+        updateSummary();
+        drawWave();
+        $('clockCursor').textContent = fmt(cursorTime);
+      }
+
+      /* ================= Menu chuyển trang (Dương Đăng) ================= */
+      var authorBtn = $('authorBtn'), authorPop = $('authorPop');
+      function closeAuthorMenu() {
+        authorPop.classList.add('hidden');
+        authorBtn.setAttribute('aria-expanded', 'false');
+      }
+      authorBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var open = authorPop.classList.toggle('hidden') === false;
+        authorBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      document.addEventListener('click', function (e) {
+        if (!authorPop.classList.contains('hidden') && !authorPop.contains(e.target)) closeAuthorMenu();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeAuthorMenu();
+      });
+
+      var resizeTimer = null;
+      window.addEventListener('resize', function () {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(drawWave, 120);
+      });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { drawWave(); });
+    })();
+    </script>
+  </body>
+</html>
