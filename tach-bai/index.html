@@ -665,7 +665,7 @@
 
       <footer class="page-foot">
         Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất rồi nghe lại.
-        <p class="upd">Mã cập nhật: TBP-V7 · 02/12/2026</p>
+        <p class="upd">Mã cập nhật: TBP-V8 · 02/12/2026</p>
       </footer>
     </div>
 
@@ -1850,56 +1850,77 @@
         off.startRendering().then(onDone);
       }
 
-      function encodeWav(buf) {
-        var nCh = Math.min(2, buf.numberOfChannels), sr = buf.sampleRate, len = buf.length;
-        var bytes = 44 + len * nCh * 2;
-        var ab = new ArrayBuffer(bytes), v = new DataView(ab);
-        function ws(off, s) { for (var i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); }
-        ws(0, 'RIFF'); v.setUint32(4, bytes - 8, true); ws(8, 'WAVEfmt ');
-        v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, nCh, true);
-        v.setUint32(24, sr, true); v.setUint32(28, sr * nCh * 2, true);
-        v.setUint16(32, nCh * 2, true); v.setUint16(34, 16, true);
-        ws(36, 'data'); v.setUint32(40, len * nCh * 2, true);
-        var chans = [];
-        for (var c = 0; c < nCh; c++) chans.push(buf.getChannelData(c));
-        var off = 44;
-        for (var i = 0; i < len; i++) {
-          for (var c2 = 0; c2 < nCh; c2++) {
-            var s = clamp(chans[c2][i], -1, 1);
-            v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-            off += 2;
+      /* Mã hoá chạy CHIA ĐOẠN + nhường luồng chính giữa các đoạn (qua setTimeout),
+         để file dài không khoá giao diện tới mức trình duyệt báo "Trang không phản hồi".
+         onProgress nhận 0..1 theo phần đã mã hoá. Cả hai hàm đều trả Promise<Blob|null>. */
+      function encodeWav(buf, onProgress) {
+        return new Promise(function (resolve) {
+          var nCh = Math.min(2, buf.numberOfChannels), sr = buf.sampleRate, len = buf.length;
+          var bytes = 44 + len * nCh * 2;
+          var ab = new ArrayBuffer(bytes), v = new DataView(ab);
+          function ws(off, s) { for (var i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); }
+          ws(0, 'RIFF'); v.setUint32(4, bytes - 8, true); ws(8, 'WAVEfmt ');
+          v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, nCh, true);
+          v.setUint32(24, sr, true); v.setUint32(28, sr * nCh * 2, true);
+          v.setUint16(32, nCh * 2, true); v.setUint16(34, 16, true);
+          ws(36, 'data'); v.setUint32(40, len * nCh * 2, true);
+          var chans = [];
+          for (var c = 0; c < nCh; c++) chans.push(buf.getChannelData(c));
+          var off = 44, i = 0, chunk = Math.max(1, sr); /* ~1 giây mỗi đoạn */
+          function step() {
+            var until = Math.min(len, i + chunk);
+            for (; i < until; i++) {
+              for (var c2 = 0; c2 < nCh; c2++) {
+                var s = clamp(chans[c2][i], -1, 1);
+                v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+                off += 2;
+              }
+            }
+            if (onProgress) onProgress(len ? i / len : 1);
+            if (i < len) setTimeout(step, 0);
+            else resolve(new Blob([ab], { type: 'audio/wav' }));
           }
-        }
-        return new Blob([ab], { type: 'audio/wav' });
+          step();
+        });
       }
 
-      function encodeMp3(buf, bitrate) {
-        if (typeof lamejs === 'undefined' || !lamejs.Mp3Encoder) return null;
-        var nCh = Math.min(2, buf.numberOfChannels), sr = buf.sampleRate;
-        var enc = new lamejs.Mp3Encoder(nCh, sr, bitrate);
-        var left = buf.getChannelData(0);
-        var right = nCh > 1 ? buf.getChannelData(1) : left;
-        var parts = [], block = 1152;
-        function to16(data, s, e) {
-          var out = new Int16Array(e - s);
-          for (var i = s; i < e; i++) {
-            var x = clamp(data[i], -1, 1);
-            out[i - s] = x < 0 ? x * 0x8000 : x * 0x7FFF;
+      function encodeMp3(buf, bitrate, onProgress) {
+        if (typeof lamejs === 'undefined' || !lamejs.Mp3Encoder) return Promise.resolve(null);
+        return new Promise(function (resolve) {
+          var nCh = Math.min(2, buf.numberOfChannels), sr = buf.sampleRate;
+          var enc = new lamejs.Mp3Encoder(nCh, sr, bitrate);
+          var left = buf.getChannelData(0);
+          var right = nCh > 1 ? buf.getChannelData(1) : left;
+          var parts = [], block = 1152;
+          function to16(data, s, e) {
+            var out = new Int16Array(e - s);
+            for (var i = s; i < e; i++) {
+              var x = clamp(data[i], -1, 1);
+              out[i - s] = x < 0 ? x * 0x8000 : x * 0x7FFF;
+            }
+            return out;
           }
-          return out;
-        }
-        for (var i = 0; i < buf.length; i += block) {
-          var e = Math.min(buf.length, i + block);
-          var d = nCh > 1 ? enc.encodeBuffer(to16(left, i, e), to16(right, i, e)) : enc.encodeBuffer(to16(left, i, e));
-          if (d.length) parts.push(d);
-        }
-        var end = enc.flush();
-        if (end.length) parts.push(end);
-        return new Blob(parts, { type: 'audio/mpeg' });
+          var i = 0, chunk = block * 40; /* ~1 giây mỗi đoạn */
+          function step() {
+            var until = Math.min(buf.length, i + chunk);
+            while (i < until) {
+              var e = Math.min(until, i + block);
+              var d = nCh > 1 ? enc.encodeBuffer(to16(left, i, e), to16(right, i, e)) : enc.encodeBuffer(to16(left, i, e));
+              if (d.length) parts.push(d);
+              i = e;
+            }
+            if (onProgress) onProgress(buf.length ? i / buf.length : 1);
+            if (i < buf.length) { setTimeout(step, 0); return; }
+            var end = enc.flush();
+            if (end.length) parts.push(end);
+            resolve(new Blob(parts, { type: 'audio/mpeg' }));
+          }
+          step();
+        });
       }
 
-      function encodeBuffer(buf, es) {
-        return es.isMp3 ? encodeMp3(buf, es.bitrate) : encodeWav(buf);
+      function encodeBuffer(buf, es, onProgress) {
+        return es.isMp3 ? encodeMp3(buf, es.bitrate, onProgress) : encodeWav(buf, onProgress);
       }
 
       function deliver(blob, filename) {
@@ -1936,13 +1957,14 @@
         var es = exportSettings();
         setStatus($('exportStatus'), 'Đang xuất bài “' + track.name + '”…', 'info');
         var buf = sliceBuffer(track);
-        var blob = encodeBuffer(buf, es);
-        if (!blob) {
-          setStatus($('exportStatus'), 'Không tải được bộ mã hoá MP3 (cần mạng ở lần mở trang đầu). Anh chọn định dạng WAV rồi xuất lại.', 'error');
-          return;
-        }
-        deliver(blob, safeFileName(track.name) + '.' + es.ext);
-        setStatus($('exportStatus'), 'Đã xuất bài “' + track.name + '”.', 'ok');
+        encodeBuffer(buf, es).then(function (blob) {
+          if (!blob) {
+            setStatus($('exportStatus'), 'Không tải được bộ mã hoá MP3 (cần mạng ở lần mở trang đầu). Anh chọn định dạng WAV rồi xuất lại.', 'error');
+            return;
+          }
+          deliver(blob, safeFileName(track.name) + '.' + es.ext);
+          setStatus($('exportStatus'), 'Đã xuất bài “' + track.name + '”.', 'ok');
+        });
       }
 
       $('btnExportAll').addEventListener('click', function () {
@@ -1953,10 +1975,12 @@
         setExportBusy(true);
         clearStatus($('exportStatus'));
         renderMergedBuffer(list, es.gap, function (rendered) {
-          $('exportProgress').value = 70;
-          setTimeout(function () {
-            var blob = encodeBuffer(rendered, es);
+          setStatus($('exportStatus'), 'Đang mã hoá file ' + es.ext.toUpperCase() + '… file dài sẽ mất một lúc, trang vẫn dùng bình thường trong lúc chờ.', 'info');
+          encodeBuffer(rendered, es, function (p) {
+            $('exportProgress').value = 30 + Math.round(70 * p);
+          }).then(function (blob) {
             setExportBusy(false);
+            clearStatus($('exportStatus'));
             if (!blob) {
               setStatus($('exportStatus'), 'Không tải được bộ mã hoá MP3 (cần mạng ở lần mở trang đầu). Anh chọn định dạng WAV rồi xuất lại.', 'error');
               return;
@@ -1964,7 +1988,7 @@
             var name = safeFileName($('expName').value) + '.' + es.ext;
             deliver(blob, name);
             setStatus($('exportStatus'), 'Đã xuất file “' + name + '” gồm ' + list.length + ' bài theo thứ tự mới.', 'ok');
-          }, 30);
+          });
         });
       });
 
@@ -1972,23 +1996,31 @@
         var list = orderedTracks();
         if (!list.length) return;
         var es = exportSettings();
+        stopPlayback();
+        setExportBusy(true);
+        $('exportProgress').value = 0;
         setStatus($('exportStatus'), 'Đang xuất ' + list.length + ' file riêng… Trên điện thoại, trang sẽ mở bảng Chia sẻ cho từng bài.', 'info');
         var i = 0;
         function next() {
           if (i >= list.length) {
+            setExportBusy(false);
             setStatus($('exportStatus'), 'Đã xuất xong ' + list.length + ' bài riêng.', 'ok');
             return;
           }
-          var t = list[i];
-          var blob = encodeBuffer(sliceBuffer(t), es);
-          if (!blob) {
-            setStatus($('exportStatus'), 'Không tải được bộ mã hoá MP3. Anh chọn định dạng WAV rồi xuất lại.', 'error');
-            return;
-          }
-          var prefix = (i + 1 < 10 ? '0' : '') + (i + 1) + '-';
-          deliver(blob, prefix + safeFileName(t.name) + '.' + es.ext);
-          i++;
-          setTimeout(next, 700);
+          var t = list[i], base = i;
+          encodeBuffer(sliceBuffer(t), es, function (p) {
+            $('exportProgress').value = Math.round(((base + p) / list.length) * 100);
+          }).then(function (blob) {
+            if (!blob) {
+              setExportBusy(false);
+              setStatus($('exportStatus'), 'Không tải được bộ mã hoá MP3. Anh chọn định dạng WAV rồi xuất lại.', 'error');
+              return;
+            }
+            var prefix = (i + 1 < 10 ? '0' : '') + (i + 1) + '-';
+            deliver(blob, prefix + safeFileName(t.name) + '.' + es.ext);
+            i++;
+            setTimeout(next, 700);
+          });
         }
         next();
       });
