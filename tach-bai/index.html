@@ -226,6 +226,17 @@
       .transport { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
       .transport .clock { font-size: 15px; color: var(--ink-soft); }
       .transport .clock b { color: var(--ink); }
+      .cursor-input {
+        width: 100px;
+        font-size: 15px;
+        color: var(--ink);
+        background: var(--bg);
+        border: 1px solid var(--line-strong);
+        border-radius: 8px;
+        padding: 5px 8px;
+        text-align: center;
+      }
+      .cursor-input:focus { border-color: var(--accent); outline: none; }
 
       /* ---------- Buttons ---------- */
       .btn {
@@ -276,6 +287,9 @@
       .setting input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 2.25rem; }
       .setting .hint { font-size: 13px; color: var(--ink-faint); margin-top: 2px; }
       .settings-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+      .dip-row { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; font-size: 14px; color: var(--ink-soft); cursor: pointer; }
+      .dip-row input[type="checkbox"] { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: 0 0 auto; cursor: pointer; }
+      .dip-row strong { color: var(--ink); }
 
       /* ---------- Track list ---------- */
       .list-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
@@ -451,7 +465,7 @@
       </div>
 
       <div class="note-box">
-        <strong>Cách trang nhận diện từng bài:</strong> dò những đoạn im lặng (khoảng lặng) giữa các bài và cắt tại đó — trang <strong>không</strong> nhận diện được tên bài kiểu Shazam. Bài nào nối liền không có khoảng lặng sẽ bị gộp chung; Anh chỉnh lại ngưỡng lặng bên dưới hoặc tự kéo/thêm điểm cắt trên sóng nhạc. Tên bài Anh tự đặt lại trong danh sách.
+        <strong>Cách trang nhận diện từng bài:</strong> dò những đoạn im lặng hoặc hụt âm (tiếng nhỏ hẳn xuống) giữa các bài và cắt tại đó — trang <strong>không</strong> nhận diện được tên bài kiểu Shazam. Bài nào nối liền không có khoảng lặng sẽ bị gộp chung; Anh chỉnh lại ngưỡng lặng bên dưới, bật dò hụt âm, hoặc tự kéo/thêm điểm cắt trên sóng nhạc. Tên bài Anh tự đặt lại trong danh sách.
       </div>
 
       <div class="status" id="loadStatus" role="status"></div>
@@ -480,14 +494,20 @@
             <button class="btn" id="btnPlayCursor" type="button">Phát từ con trỏ</button>
             <button class="btn" id="btnStop" type="button" disabled>Dừng</button>
             <button class="btn ghost" id="btnSplitCursor" type="button">✂ Cắt tại con trỏ</button>
-            <span class="clock mono">Con trỏ: <b id="clockCursor">00:00.00</b> · Đang phát: <b id="clockPlay">—</b></span>
+            <span class="clock">Con trỏ:
+              <input class="cursor-input mono" id="cursorInput" type="text" inputmode="decimal" autocomplete="off" value="00:00.00" aria-label="Thời gian con trỏ — gõ dạng phút:giây rồi bấm Đặt hoặc Enter để nhảy tới" title="Gõ thời gian dạng phút:giây (ví dụ 05:03 hoặc 05:03.29) rồi bấm Đặt hoặc Enter" />
+              <button class="mini-btn" id="btnSetCursor" type="button">Đặt</button>
+              <button class="mini-btn" id="btnCursorBack" type="button" aria-label="Lùi con trỏ 1 giây">−1s</button>
+              <button class="mini-btn" id="btnCursorFwd" type="button" aria-label="Tiến con trỏ 1 giây">+1s</button>
+              · Đang phát: <b class="mono" id="clockPlay">—</b>
+            </span>
           </div>
         </div>
 
         <!-- ======= Dò khoảng lặng ======= -->
         <div class="panel">
           <h2>Dò khoảng lặng giữa các bài</h2>
-          <p class="panel-sub">Nếu tách thiếu bài: hạ ngưỡng lặng xuống hoặc giảm độ dài khoảng lặng tối thiểu. Nếu 1 bài bị cắt vụn: làm ngược lại, rồi bấm Dò lại.</p>
+          <p class="panel-sub">Nếu tách thiếu bài: hạ ngưỡng lặng xuống hoặc giảm độ dài khoảng lặng tối thiểu. Nếu 1 bài bị cắt vụn: làm ngược lại, rồi bấm Dò lại. Playlist nối sát, khoảng lặng rất ngắn thì bấm sẵn nút “Kiểu playlist nối sát” bên dưới.</p>
           <div class="settings-grid">
             <div class="setting">
               <label for="optThreshold">Ngưỡng lặng <output class="mono" id="outThreshold">−38 dB</output></label>
@@ -495,9 +515,9 @@
               <div class="hint">Âm lượng dưới mức này được coi là im lặng. Số càng thấp càng khó tính là lặng.</div>
             </div>
             <div class="setting">
-              <label for="optMinSilence">Khoảng lặng tối thiểu <output class="mono" id="outMinSilence">1,2 giây</output></label>
-              <input type="range" id="optMinSilence" min="0.4" max="4" step="0.1" value="1.2" />
-              <div class="hint">Đoạn lặng phải dài ít nhất chừng này mới được coi là ranh giới giữa 2 bài.</div>
+              <label for="optMinSilence">Khoảng lặng tối thiểu <output class="mono" id="outMinSilence">0,7 giây</output></label>
+              <input type="range" id="optMinSilence" min="0.2" max="4" step="0.1" value="0.7" />
+              <div class="hint">Đoạn lặng phải dài ít nhất chừng này mới được coi là ranh giới giữa 2 bài. Playlist nối sát: để khoảng 0,3 giây.</div>
             </div>
             <div class="setting">
               <label for="optMinTrack">Bài ngắn nhất <output class="mono" id="outMinTrack">20 giây</output></label>
@@ -505,8 +525,13 @@
               <div class="hint">Đoạn nào ngắn hơn mức này sẽ tự gộp vào bài kề bên (tránh cắt vụn đoạn dạo đầu / kết thúc).</div>
             </div>
           </div>
+          <label class="dip-row" for="optDip">
+            <input type="checkbox" id="optDip" checked />
+            <span><strong>Dò cả chỗ “hụt âm” giữa 2 bài</strong> — playlist nối sát thường không lặng hẳn, tiếng chỉ hụt xuống rõ một nhịp ở chỗ chuyển bài (đuôi reverb, nhạc nhỏ dần). Bật mục này để trang bắt cả những chỗ hụt đó, điểm cắt đặt tại chỗ tiếng nhỏ nhất. Nếu 1 bài bị cắt vụn ở đoạn nhạc nhỏ, tắt mục này rồi dò lại.</span>
+          </label>
           <div class="settings-actions">
             <button class="btn primary" id="btnRedetect" type="button">Dò lại điểm cắt</button>
+            <button class="btn" id="btnPresetTight" type="button">Kiểu playlist nối sát</button>
             <button class="btn" id="btnClearCuts" type="button">Xoá hết điểm cắt (để 1 bài)</button>
           </div>
         </div>
@@ -585,7 +610,7 @@
 
       <footer class="page-foot">
         Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất rồi nghe lại.
-        <p class="upd">Mã cập nhật: TBP-V2 · 02/12/2026</p>
+        <p class="upd">Mã cập nhật: TBP-V3 · 02/12/2026</p>
       </footer>
     </div>
 
@@ -745,7 +770,8 @@
         return {
           db: parseFloat($('optThreshold').value),
           minSilence: parseFloat($('optMinSilence').value),
-          minTrack: parseFloat($('optMinTrack').value)
+          minTrack: parseFloat($('optMinTrack').value),
+          dip: $('optDip').checked
         };
       }
 
@@ -753,17 +779,39 @@
         var st = settings();
         var thr = Math.pow(10, st.db / 20);
         var minSilWin = Math.max(1, Math.round(st.minSilence / RMS_WIN));
+        // Mức tham chiếu quanh mỗi cửa sổ (trung vị RMS trong ±8 giây) để bắt chỗ
+        // "hụt âm": playlist nối sát không lặng hẳn, tiếng chỉ hụt xuống rõ so với xung quanh.
+        var ref = null;
+        if (st.dip && rmsArr && rmsArr.length) {
+          ref = new Float32Array(rmsArr.length);
+          var half = Math.round(8 / RMS_WIN);
+          var sample = [];
+          for (var ri = 0; ri < rmsArr.length; ri++) {
+            sample.length = 0;
+            var ra = Math.max(0, ri - half), rb = Math.min(rmsArr.length - 1, ri + half);
+            for (var rk = ra; rk <= rb; rk += 4) sample.push(rmsArr[rk]);
+            sample.sort(function (x, y) { return x - y; });
+            ref[ri] = sample.length ? sample[Math.floor(sample.length / 2)] : 0;
+          }
+        }
+        function isQuiet(i) {
+          if (rmsArr[i] < thr) return true;
+          // Hụt xuống dưới ~22% mức xung quanh (≈ −13 dB) cũng coi là ranh giới
+          return !!(ref && ref[i] > 0 && rmsArr[i] < ref[i] * 0.22);
+        }
         var cuts = [];
-        var runStart = -1;
+        var runStart = -1, runMin = -1;
         for (var i = 0; i <= rmsArr.length; i++) {
-          var silent = i < rmsArr.length && rmsArr[i] < thr;
-          if (silent && runStart < 0) runStart = i;
-          if (!silent && runStart >= 0) {
+          var quiet = i < rmsArr.length && isQuiet(i);
+          if (quiet && runStart < 0) { runStart = i; runMin = i; }
+          if (quiet && runMin >= 0 && rmsArr[i] < rmsArr[runMin]) runMin = i;
+          if (!quiet && runStart >= 0) {
             if (i - runStart >= minSilWin) {
-              var mid = (runStart + i) / 2 * RMS_WIN;
-              if (mid > 0.2 && mid < duration - 0.2) cuts.push(mid);
+              // Cắt tại cửa sổ lặng nhất trong khoảng, không cắt giữa khoảng
+              var cut = (runMin + 0.5) * RMS_WIN;
+              if (cut > 0.2 && cut < duration - 0.2) cuts.push(cut);
             }
-            runStart = -1;
+            runStart = -1; runMin = -1;
           }
         }
         // Dựng đoạn từ các điểm cắt
@@ -913,7 +961,7 @@
           dragCut = ci;
         } else {
           cursorTime = t;
-          $('clockCursor').textContent = fmt(cursorTime);
+          syncCursorInput();
           if (play && play.mode === 'file') startFilePlayback(cursorTime);
           drawWave();
         }
@@ -926,7 +974,7 @@
         var nt = clamp(t, lo, hi);
         cur.start = nt; prev.end = nt;
         cursorTime = nt;
-        $('clockCursor').textContent = fmt(cursorTime);
+        syncCursorInput();
         drawWave();
       });
       function endCutDrag() {
@@ -934,6 +982,55 @@
       }
       canvas.addEventListener('pointerup', endCutDrag);
       canvas.addEventListener('pointercancel', endCutDrag);
+
+      /* ================= Nhập tay thời gian con trỏ ================= */
+      var cursorInput = $('cursorInput');
+      function syncCursorInput() {
+        if (document.activeElement !== cursorInput) cursorInput.value = fmt(cursorTime);
+      }
+      function parseTimeInput(str) {
+        if (str == null) return null;
+        str = String(str).trim().replace(',', '.');
+        if (!str) return null;
+        var parts = str.split(':');
+        if (parts.length > 3) return null;
+        var total = 0;
+        for (var i = 0; i < parts.length; i++) {
+          if (parts[i] === '') return null;
+          var v = parseFloat(parts[i]);
+          if (!isFinite(v) || v < 0) return null;
+          total = total * 60 + v;
+        }
+        return total;
+      }
+      function applyCursorInput() {
+        if (!audioBuffer) { cursorInput.value = fmt(cursorTime); return; }
+        var t = parseTimeInput(cursorInput.value);
+        if (t === null) {
+          setStatus($('loadStatus'), 'Không hiểu thời gian “' + cursorInput.value + '”. Anh gõ dạng phút:giây, ví dụ 05:03 hoặc 05:03.29.', 'error');
+          cursorInput.value = fmt(cursorTime);
+          return;
+        }
+        cursorTime = clamp(t, 0, duration);
+        clearStatus($('loadStatus'));
+        cursorInput.value = fmt(cursorTime);
+        if (play && play.mode === 'file') startFilePlayback(cursorTime);
+        drawWave();
+      }
+      cursorInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); applyCursorInput(); cursorInput.blur(); }
+      });
+      cursorInput.addEventListener('change', applyCursorInput);
+      $('btnSetCursor').addEventListener('click', applyCursorInput);
+      function nudgeCursor(d) {
+        if (!audioBuffer) return;
+        cursorTime = clamp(cursorTime + d, 0, duration);
+        cursorInput.value = fmt(cursorTime);
+        if (play && play.mode === 'file') startFilePlayback(cursorTime);
+        drawWave();
+      }
+      $('btnCursorBack').addEventListener('click', function () { nudgeCursor(-1); });
+      $('btnCursorFwd').addEventListener('click', function () { nudgeCursor(1); });
 
       /* ================= Phát nhạc ================= */
       function currentPlayTime() {
@@ -1270,6 +1367,17 @@
         updateSummary();
       });
       $('btnRedetect').addEventListener('click', function () { stopPlayback(); detectTracks(false); updateAll(); });
+      $('btnPresetTight').addEventListener('click', function () {
+        // Playlist nối sát: khoảng lặng rất ngắn và thường không lặng hẳn
+        $('optThreshold').value = '-32';
+        $('optMinSilence').value = '0.3';
+        $('optMinTrack').value = '30';
+        $('optDip').checked = true;
+        syncOutputs();
+        stopPlayback();
+        detectTracks(false);
+        updateAll();
+      });
       $('btnClearCuts').addEventListener('click', function () {
         stopPlayback();
         tracks = [{ id: nextId++, start: 0, end: duration, name: tracks[0] ? tracks[0].name : 'Bài 1', removed: false }];
@@ -1491,7 +1599,7 @@
         renderList();
         updateSummary();
         drawWave();
-        $('clockCursor').textContent = fmt(cursorTime);
+        syncCursorInput();
       }
 
       /* ================= Menu chuyển trang (Dương Đăng) ================= */
