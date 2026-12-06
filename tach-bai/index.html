@@ -681,7 +681,7 @@
 
       <footer class="page-foot">
         Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất rồi nghe lại.
-        <p class="upd">Mã cập nhật: TBP-V9 · 02/12/2026</p>
+        <p class="upd">Mã cập nhật: TBP-V10 · 07/12/2026</p>
       </footer>
     </div>
 
@@ -806,38 +806,116 @@
         fileInput.value = '';
       });
 
+      /* Đọc thời lượng từ metadata trước — gần như miễn phí (trình duyệt chỉ
+         đọc phần đầu file) — để bước giải mã bên dưới chọn được tần số mẫu
+         mà bản PCM giải mã ra vừa với RAM điện thoại. */
+      function probeDuration(file) {
+        return new Promise(function (resolve) {
+          var done = false;
+          var url = null;
+          var a = new Audio();
+          function finish(v) {
+            if (done) return;
+            done = true;
+            try { a.removeAttribute('src'); } catch (e) {}
+            if (url) { try { URL.revokeObjectURL(url); } catch (e) {} }
+            resolve(v);
+          }
+          try { url = URL.createObjectURL(file); } catch (e) { finish(null); return; }
+          a.preload = 'metadata';
+          a.addEventListener('loadedmetadata', function () {
+            finish((a.duration && isFinite(a.duration)) ? a.duration : null);
+          });
+          a.addEventListener('error', function () { finish(null); });
+          setTimeout(function () { finish(null); }, 8000);
+          a.src = url;
+        });
+      }
+
+      function decodedBytesNow() {
+        return audioBuffer ? audioBuffer.length * audioBuffer.numberOfChannels * 4 : 0;
+      }
+
+      /* PCM stereo Float32 tốn thời lượng × tần số mẫu × 8 byte: playlist
+         28 phút ở 44,1 kHz đã ~590 MB, file dài hơn dễ vượt 1 GB — iOS
+         Safari giết trang trước khi giải mã xong (màn hình "sự cố lặp lại"
+         như ở bản Ghép Nhạc trước GN-V4). Nên với file dài, giải mã ở tần
+         số cao nhất mà PCM vẫn nằm trong ngân sách RAM (tối đa 384 MB cho
+         bản giải mã, tính cả bản cũ còn đang giữ); bước xuất file về sau
+         cũng chạy ở chính tần số đó nên không phình trở lại. */
+      function pickDecodeRate(durationSec) {
+        var base = Math.min((audioCtx && audioCtx.sampleRate) || 44100, 44100);
+        if (!durationSec || !isFinite(durationSec) || durationSec <= 0) return base;
+        var room = 640 * 1024 * 1024 - decodedBytesNow();
+        var budget = Math.max(96 * 1024 * 1024, Math.min(384 * 1024 * 1024, room));
+        var rates = [44100, 32000, 22050, 16000, 11025];
+        for (var i = 0; i < rates.length; i++) {
+          if (rates[i] > base) continue;
+          if (durationSec * rates[i] * 2 * 4 <= budget) return rates[i];
+        }
+        return 11025;
+      }
+
+      /* Giải mã qua OfflineAudioContext ở tần số đã chọn (giải mã lấy mẫu
+         lại về tần số của context — đó là thứ chặn kích thước PCM). Nếu
+         đường này lỗi, đọc lại file — buffer đầu đã bị lần thử hỏng tách
+         ra — rồi giải mã trên context chính như cách cũ. */
+      function decodeAudioBytes(ab, file, rate) {
+        var Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (Off) {
+          var off = new Off(2, rate, rate);
+          return off.decodeAudioData(ab).then(null, function () {
+            return file.arrayBuffer().then(function (ab2) {
+              return ensureCtx().decodeAudioData(ab2);
+            });
+          });
+        }
+        return ensureCtx().decodeAudioData(ab);
+      }
+
       function loadFile(file) {
         stopPlayback();
         setStatus($('loadStatus'), 'Đang đọc file “' + file.name + '”… File dài có thể mất vài giây.', 'info');
-        var reader = new FileReader();
-        reader.onload = function () {
-          var ctx = ensureCtx();
-          ctx.decodeAudioData(reader.result, function (buf) {
-            audioBuffer = buf;
-            sourceName = file.name;
-            duration = buf.duration;
-            cursorTime = 0;
-            undoStack = [];
-            syncUndoBtn();
-            viewStart = 0;
-            viewSpan = duration;
-            computePeaksAndRms(buf);
-            detectTracks(true);
-            $('metaName').textContent = file.name;
-            $('metaDuration').textContent = fmt(duration) + ' (' + fmtDur(duration) + ')';
-            $('metaFormat').textContent = buf.sampleRate + ' Hz · ' + buf.numberOfChannels + ' kênh';
-            $('editor').classList.remove('hidden');
-            clearStatus($('loadStatus'));
-            updateAll();
-            $('editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }, function () {
-            setStatus($('loadStatus'), 'Không đọc được file này. Trang chỉ mở được file nhạc phổ biến (MP3, M4A, WAV, OGG…). Anh thử chuyển file sang MP3 rồi thả lại.', 'error');
-          });
-        };
-        reader.onerror = function () {
-          setStatus($('loadStatus'), 'Đọc file bị lỗi. Anh thử chọn lại file.', 'error');
-        };
-        reader.readAsArrayBuffer(file);
+        ensureCtx();
+        probeDuration(file).then(function (probeDur) {
+          var decodeRate = pickDecodeRate(probeDur);
+          var fullRate = Math.min(audioCtx.sampleRate || 44100, 44100);
+          var reader = new FileReader();
+          reader.onload = function () {
+            /* Không sao thêm bản sao của buffer vừa đọc: decodeAudioData
+               tự tách buffer được đưa vào, bản sao thừa chỉ đẩy RAM đỉnh
+               lên gần vạch bị giết trang. */
+            decodeAudioBytes(reader.result, file, decodeRate).then(function (buf) {
+              audioBuffer = buf;
+              sourceName = file.name;
+              duration = buf.duration;
+              cursorTime = 0;
+              undoStack = [];
+              syncUndoBtn();
+              viewStart = 0;
+              viewSpan = duration;
+              computePeaksAndRms(buf);
+              detectTracks(true);
+              $('metaName').textContent = file.name;
+              $('metaDuration').textContent = fmt(duration) + ' (' + fmtDur(duration) + ')';
+              $('metaFormat').textContent = buf.sampleRate + ' Hz · ' + buf.numberOfChannels + ' kênh';
+              $('editor').classList.remove('hidden');
+              if (buf.sampleRate < fullRate - 1) {
+                setStatus($('loadStatus'), 'File dài nên trang đã giải mã ở chế độ tiết kiệm RAM (tần số mẫu ' + buf.sampleRate + ' Hz) để tránh sập trang — dò bài, tách và xuất file vẫn bình thường, chỉ giảm nhẹ độ chi tiết âm thanh.', 'ok');
+              } else {
+                clearStatus($('loadStatus'));
+              }
+              updateAll();
+              $('editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, function () {
+              setStatus($('loadStatus'), 'Không đọc được file này. Trang chỉ mở được file nhạc phổ biến (MP3, M4A, WAV, OGG…). Anh thử chuyển file sang MP3 rồi thả lại.', 'error');
+            });
+          };
+          reader.onerror = function () {
+            setStatus($('loadStatus'), 'Đọc file bị lỗi. Anh thử chọn lại file.', 'error');
+          };
+          reader.readAsArrayBuffer(file);
+        });
       }
 
       function computePeaksAndRms(buf) {

@@ -436,7 +436,7 @@ a.vibe-item:active{background:var(--surface-2)}
   </div>
   <p class="note">File dài thì lần cắt đầu lâu hơn vài giây. Đoạn MP3 đã cắt đúng độ dài từng đoạn nên ghép vào CapCut không còn dư đuôi.</p>
   <footer class="foot">
-    <p class="upd">Mã cập nhật: CN25S-V24 · 02/12/2026</p>
+    <p class="upd">Mã cập nhật: CN25S-V25 · 07/12/2026</p>
   </footer>
 </div>
 
@@ -1418,6 +1418,68 @@ try{
     });
   }
 
+  // ---------- File intake (GN-V4 pattern) ----------
+  // Reading a duration from metadata first is nearly free (the browser
+  // only reads the file header) and lets the decode step below pick a
+  // sample rate whose decoded PCM actually fits in a phone's RAM.
+  function probeDuration(file){
+    return new Promise(function(resolve){
+      var done = false;
+      var url = null;
+      var a = new Audio();
+      function finish(v){
+        if(done) return;
+        done = true;
+        try{ a.removeAttribute('src'); }catch(e){}
+        if(url){ try{ URL.revokeObjectURL(url); }catch(e){} }
+        resolve(v);
+      }
+      try{ url = URL.createObjectURL(file); }catch(e){ finish(null); return; }
+      a.preload = 'metadata';
+      a.addEventListener('loadedmetadata', function(){
+        finish((a.duration && isFinite(a.duration)) ? a.duration : null);
+      });
+      a.addEventListener('error', function(){ finish(null); });
+      setTimeout(function(){ finish(null); }, 8000);
+      a.src = url;
+    });
+  }
+  // Decoded stereo Float32 costs duration × rate × 8 bytes: a 76 MB MP3
+  // at 320 kbps is ~32 minutes → ~670 MB at 44,1 kHz, and at 128 kbps it
+  // is ~79 minutes → ~1,7 GB. iOS Safari kills the page long before that
+  // (the "problem repeatedly occurred" screen). So for long files,
+  // decode at the highest rate whose PCM stays inside a memory budget;
+  // cutting and export then work at that same reduced rate instead of
+  // ballooning back up. Same fix as Ghép Nhạc GN-V4.
+  function pickDecodeRate(durationSec){
+    var base = Math.min((audioCtx && audioCtx.sampleRate) || 44100, 44100);
+    if(!durationSec || !isFinite(durationSec) || durationSec <= 0) return base;
+    var held = currentBuffer ? currentBuffer.length * currentBuffer.numberOfChannels * 4 : 0;
+    var room = 640*1024*1024 - held;
+    var budget = Math.max(96*1024*1024, Math.min(384*1024*1024, room));
+    var rates = [44100, 32000, 22050, 16000, 11025];
+    for(var i=0;i<rates.length;i++){
+      if(rates[i] > base) continue;
+      if(durationSec * rates[i] * 2 * 4 <= budget) return rates[i];
+    }
+    return 11025;
+  }
+  // Decode through an OfflineAudioContext at the chosen rate (decoding
+  // resamples to the context rate, which is what bounds the PCM size).
+  // If that path fails, re-read the file — the first buffer was detached
+  // by the failed attempt — and decode on the live context as a fallback.
+  async function decodeAudioBytes(ab, file, rate){
+    try{
+      var Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if(!Off) throw new Error('no offline ctx');
+      var off = new Off(2, rate, rate);
+      return await off.decodeAudioData(ab);
+    }catch(err){
+      var ab2 = await file.arrayBuffer();
+      return audioCtx.decodeAudioData(ab2);
+    }
+  }
+
   async function handleFile(file){
     if(!file) return;
     stopPlayback();
@@ -1427,21 +1489,17 @@ try{
     currentFile = file;
     try{
       ensureCtx();
+      var probeDur = await probeDuration(file);
+      var decodeRate = pickDecodeRate(probeDur);
+      var fullRate = Math.min(audioCtx.sampleRate || 44100, 44100);
       var arr = await file.arrayBuffer();
       setProgress(45);
       showStatus('Đang giải mã âm thanh… file lớn có thể mất vài giây.', 'loading');
-      // decodeAudioData with callback fallback for Safari
-      var buffer;
-      try{
-        buffer = await audioCtx.decodeAudioData(arr.slice(0));
-      }catch(e1){
-        buffer = await new Promise(function(resolve, reject){
-          // need fresh copy because decode detaches
-          file.arrayBuffer().then(function(ab2){
-            audioCtx.decodeAudioData(ab2, resolve, reject);
-          }).catch(reject);
-        });
-      }
+      // No .slice(0) copy here: decodeAudioData detaches the buffer it
+      // is given, and the extra full-size copy only pushed peak RAM
+      // closer to the kill line.
+      var buffer = await decodeAudioBytes(arr, file, decodeRate);
+      var rateLowered = buffer.sampleRate < fullRate - 1;
       currentBuffer = buffer;
       setProgress(85);
       var duration = buffer.duration;
@@ -1467,7 +1525,11 @@ try{
       refreshDownloadLabels();
       setProgress(100);
       setTimeout(function(){ setProgress(null); }, 350);
-      hideStatus();
+      if(rateLowered){
+        showStatus('File dài nên trang đã giải mã ở tần số mẫu '+buffer.sampleRate+' Hz (chế độ tiết kiệm RAM) để tránh sập trang — vẫn cắt, nghe thử và xuất bình thường, chỉ giảm nhẹ độ chi tiết âm thanh.', 'loading');
+      } else {
+        hideStatus();
+      }
       // scroll to list on mobile
       setTimeout(function(){
         fileCard.scrollIntoView({behavior:'smooth', block:'start'});
@@ -1475,7 +1537,7 @@ try{
     }catch(err){
       console.error(err);
       setProgress(null);
-      showStatus('Không đọc được file này. Trình duyệt có thể không hỗ trợ định dạng đó — Anh thử đổi sang MP3 hoặc WAV rồi chọn lại nhé. ('+(err && err.message ? err.message : 'lỗi giải mã')+')', 'error');
+      showStatus('Không đọc được file này. Trình duyệt có thể không hỗ trợ định dạng đó — Anh thử đổi sang MP3 hoặc WAV rồi chọn lại nhé. ('+(err && err.message ? err.message : 'lỗi giải mã')+')'+(file.size > 40*1024*1024 ? ' File này rất lớn — nếu trang bị sập giữa chừng là do RAM điện thoại không đủ, Anh thử cắt file ngắn bớt rồi nạp từng đợt.' : ''), 'error');
       fileCard.classList.remove('show');
       toolbar.classList.remove('show');
       segmentList.innerHTML='';
