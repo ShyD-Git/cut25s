@@ -455,9 +455,9 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
     <div><b>2. Sắp xếp thứ tự</b><p>Dùng nút ▲ ▼ (hoặc kéo thẻ trên máy tính) để đổi thứ tự, bấm ▶ nghe thử từng file, bấm ✕ để bỏ file không cần khỏi bài ghép.</p></div>
     <div><b>3. Ghép &amp; lưu</b><p id="howSaveText">Chọn cách nối (khoảng lặng hoặc chuyển mượt), nghe thử bài ghép ngay trên trang, ưng ý thì bấm Chia sẻ → “Lưu vào Tệp”.</p></div>
   </div>
-  <p class="note">Các file khác nhau về định dạng, số kênh hay tần số mẫu đều được trang tự quy về cùng một chuẩn trước khi ghép. File MP3 xuất ra được cắt theo số frame gần nhất với độ dài thật (lệch tối đa khoảng 0,01 giây) nên đưa vào CapCut không bị thừa đoạn trống ở đuôi. Bài ghép rất dài (nhiều chục phút) sẽ tốn nhiều RAM lúc xử lý — nếu trang bị tải lại, Anh chia ra ghép từng đợt ngắn hơn.</p>
+  <p class="note">Các file khác nhau về định dạng, số kênh hay tần số mẫu đều được trang tự quy về cùng một chuẩn trước khi ghép. File MP3 xuất ra được cắt theo số frame gần nhất với độ dài thật (lệch tối đa khoảng 0,01 giây) nên đưa vào CapCut không bị thừa đoạn trống ở đuôi. File rất dài (vài chục phút trở lên) ngốn nhiều RAM khi giải mã, nên trang tự giải mã các file đó ở tần số mẫu thấp hơn cho vừa bộ nhớ điện thoại — nếu trang vẫn bị tải lại, Anh chia ra ghép từng đợt ngắn hơn.</p>
   <footer class="foot">
-    <p class="upd">Mã cập nhật: GN-V3 · 02/12/2026</p>
+    <p class="upd">Mã cập nhật: GN-V4 · 06/12/2026</p>
   </footer>
 </div>
 
@@ -907,6 +907,74 @@ try{
   }
 
   // ---------- File intake ----------
+  // Reading a duration from metadata first is nearly free (the browser
+  // only reads the file header) and lets the decode step below pick a
+  // sample rate whose decoded PCM actually fits in a phone's RAM.
+  function probeDuration(file){
+    return new Promise(function(resolve){
+      var done = false;
+      var url = null;
+      var a = new Audio();
+      function finish(v){
+        if(done) return;
+        done = true;
+        try{ a.removeAttribute('src'); }catch(e){}
+        if(url){ try{ URL.revokeObjectURL(url); }catch(e){} }
+        resolve(v);
+      }
+      try{ url = URL.createObjectURL(file); }catch(e){ finish(null); return; }
+      a.preload = 'metadata';
+      a.addEventListener('loadedmetadata', function(){
+        finish((a.duration && isFinite(a.duration)) ? a.duration : null);
+      });
+      a.addEventListener('error', function(){ finish(null); });
+      setTimeout(function(){ finish(null); }, 8000);
+      a.src = url;
+    });
+  }
+  function decodedBytesSoFar(){
+    var b = 0;
+    for(var i=0;i<tracks.length;i++){
+      var bf = tracks[i].buffer;
+      b += bf.length * bf.numberOfChannels * 4;
+    }
+    return b;
+  }
+  // Decoded stereo Float32 costs duration × rate × 8 bytes: a 76 MB MP3
+  // at 320 kbps is ~32 minutes → ~670 MB at 44,1 kHz, and at 128 kbps it
+  // is ~79 minutes → ~1,7 GB. iOS Safari kills the page long before that
+  // (the "problem repeatedly occurred" screen Anh hit twice). So for
+  // long files, decode at the highest rate whose PCM stays inside a
+  // memory budget shared with the tracks already loaded; the merge step
+  // then works at that same reduced rate instead of ballooning back up.
+  function pickDecodeRate(durationSec){
+    var base = Math.min((audioCtx && audioCtx.sampleRate) || 44100, 44100);
+    if(!durationSec || !isFinite(durationSec) || durationSec <= 0) return base;
+    var room = 640*1024*1024 - decodedBytesSoFar();
+    var budget = Math.max(96*1024*1024, Math.min(384*1024*1024, room));
+    var rates = [44100, 32000, 22050, 16000, 11025];
+    for(var i=0;i<rates.length;i++){
+      if(rates[i] > base) continue;
+      if(durationSec * rates[i] * 2 * 4 <= budget) return rates[i];
+    }
+    return 11025;
+  }
+  // Decode through an OfflineAudioContext at the chosen rate (decoding
+  // resamples to the context rate, which is what bounds the PCM size).
+  // If that path fails, re-read the file — the first buffer was detached
+  // by the failed attempt — and decode on the live context as a fallback.
+  async function decodeAudioBytes(ab, file, rate){
+    try{
+      var Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if(!Off) throw new Error('no offline ctx');
+      var off = new Off(2, rate, rate);
+      return await off.decodeAudioData(ab);
+    }catch(err){
+      var ab2 = await file.arrayBuffer();
+      return audioCtx.decodeAudioData(ab2);
+    }
+  }
+
   var adding = false;
   async function addFiles(fileList){
     var files = [];
@@ -918,15 +986,24 @@ try{
     ensureCtx();
     var failed = [];
     var addedCount = 0;
+    var loweredCount = 0;
+    var failedBig = false;
+    var fullRate = Math.min(audioCtx.sampleRate || 44100, 44100);
     for(var f=0; f<files.length; f++){
       var file = files[f];
       var label = 'Đang đọc file ' + (f+1) + '/' + files.length + ': ' + file.name;
       try{
+        var probeDur = await probeDuration(file);
+        var decodeRate = pickDecodeRate(probeDur);
         var ab = await readFileWithProgress(file, function(fr){
           setProgress(((f + fr*0.5) / files.length) * 100, label);
         });
         setProgress(((f + 0.55) / files.length) * 100, 'Đang giải mã file ' + (f+1) + '/' + files.length + ': ' + file.name, true);
-        var buf = await audioCtx.decodeAudioData(ab.slice(0));
+        // No .slice(0) copy here: decodeAudioData detaches the buffer it
+        // is given, and the extra full-size copy (another 76 MB on top of
+        // the read buffer) only pushed peak RAM closer to the kill line.
+        var buf = await decodeAudioBytes(ab, file, decodeRate);
+        if(buf.sampleRate < fullRate - 1) loweredCount++;
         var ext = '';
         var m = /\.([a-z0-9]+)$/i.exec(file.name || '');
         if(m) ext = m[1].toUpperCase();
@@ -943,6 +1020,7 @@ try{
         setProgress(((f + 1) / files.length) * 100, 'Đã thêm ' + (f+1) + '/' + files.length + ' file');
       }catch(err){
         failed.push(file.name || 'file không tên');
+        if(file.size && file.size > 40*1024*1024) failedBig = true;
       }
     }
     setProgress(null);
@@ -950,9 +1028,9 @@ try{
     if(addedCount) invalidateMerged();
     render();
     if(failed.length){
-      showStatus('Không đọc được ' + failed.length + ' file (định dạng trình duyệt không hỗ trợ hoặc file hỏng): ' + failed.join(', '), 'error');
+      showStatus('Không đọc được ' + failed.length + ' file (định dạng trình duyệt không hỗ trợ hoặc file hỏng): ' + failed.join(', ') + (failedBig ? ' Có file rất lớn trong số này — nếu trang bị sập giữa chừng là do RAM điện thoại không đủ chứa bản giải mã, Anh thử cắt file ngắn bớt rồi ghép từng đợt.' : ''), 'error');
     } else if(addedCount){
-      showStatus('Đã thêm ' + addedCount + ' file — tổng ' + tracks.length + ' file, dài ' + fmtTotal(mergedTotalSec()) + ' sau khi ghép. Anh sắp xếp thứ tự rồi bấm Nghe thử bài ghép.', 'loading');
+      showStatus('Đã thêm ' + addedCount + ' file — tổng ' + tracks.length + ' file, dài ' + fmtTotal(mergedTotalSec()) + ' sau khi ghép. Anh sắp xếp thứ tự rồi bấm Nghe thử bài ghép.' + (loweredCount ? ' Có ' + loweredCount + ' file dài được giải mã ở chế độ tiết kiệm RAM (tần số mẫu thấp hơn) để tránh sập trang — vẫn ghép và xuất bình thường, chỉ giảm nhẹ độ chi tiết âm thanh của file đó.' : ''), 'loading');
     }
   }
 
@@ -1255,15 +1333,22 @@ try{
   }
 
   // ---------- Build the merged buffer ----------
-  // All decoded buffers share the AudioContext sample rate; channel counts
-  // can differ, so output is up to 2 channels and a mono source feeds both.
+  // Output rate = the lowest decoded rate among the tracks. Normal files
+  // all decode at full rate, so this changes nothing for them; when one
+  // very long file was decoded at a reduced rate to fit in RAM (see
+  // pickDecodeRate), the merged buffer is built at that rate instead of
+  // ballooning back up to full size and OOM-ing at merge/export time.
+  // Tracks decoded at a higher rate are resampled down sample by sample.
+  // Channel counts can differ, so output is up to 2 channels and a mono
+  // source feeds both.
   async function buildMergedBufferAsync(onProgress){
-    var sr = audioCtx.sampleRate;
+    var sr = tracks[0].buffer.sampleRate;
+    for(var i=1;i<tracks.length;i++) sr = Math.min(sr, tracks[i].buffer.sampleRate);
     var numCh = 1;
-    for(var i=0;i<tracks.length;i++) numCh = Math.max(numCh, Math.min(2, tracks[i].buffer.numberOfChannels));
+    for(var j=0;j<tracks.length;j++) numCh = Math.max(numCh, Math.min(2, tracks[j].buffer.numberOfChannels));
     // numCh = widest source (1 if every file is mono, else 2); a narrower
     // source feeds all output channels from its last channel in the loop.
-    var lens = tracks.map(function(tr){ return tr.buffer.length; });
+    var lens = tracks.map(function(tr){ return Math.round(tr.buffer.length * sr / tr.buffer.sampleRate); });
     var total = 0;
     var gapSamples = 0;
     var ovSamples = [];
@@ -1283,26 +1368,44 @@ try{
     var written = 0;
     for(var t=0; t<tracks.length; t++){
       var buf = tracks[t].buffer;
-      var len = buf.length;
+      var len = lens[t];
+      var ratio = buf.sampleRate / sr; // source samples per output sample
       var fadeIn = (joinMode === 'fade' && t > 0) ? ovSamples[t-1] : 0;
       var fadeOut = (joinMode === 'fade' && t < tracks.length - 1) ? ovSamples[t] : 0;
       for(var c=0; c<numCh; c++){
         var src = buf.getChannelData(Math.min(c, buf.numberOfChannels - 1));
         var dest = destCh[c];
-        if(joinMode === 'gap' || (fadeIn === 0 && fadeOut === 0)){
+        if(ratio === 1 && (joinMode === 'gap' || (fadeIn === 0 && fadeOut === 0))){
           dest.set(src, offset);
         } else {
-          // Additive write with linear ramps over the overlap regions —
-          // the previous track's tail was already ramped down into the
-          // same samples, so adding the ramped-up head gives a crossfade.
+          // Sample-by-sample write: linear-interp resample when this
+          // track's rate differs from the output rate, plus linear ramps
+          // over the overlap regions in fade mode — the previous track's
+          // tail was already ramped down into the same samples, so adding
+          // the ramped-up head gives a crossfade.
           var CH = 32768;
           for(var s0=0; s0<len; s0+=CH){
             var s1 = Math.min(len, s0+CH);
             for(var s=s0; s<s1; s++){
-              var g = 1;
-              if(fadeIn > 0 && s < fadeIn) g = s / fadeIn;
-              else if(fadeOut > 0 && s >= len - fadeOut) g = (len - s) / fadeOut;
-              dest[offset + s] += src[s] * g;
+              var v;
+              if(ratio === 1){
+                v = src[s];
+              } else {
+                var pos = s * ratio;
+                var i0 = Math.floor(pos);
+                var frac = pos - i0;
+                var va = src[i0];
+                var vb = src[Math.min(i0 + 1, src.length - 1)];
+                v = va + (vb - va) * frac;
+              }
+              if(joinMode === 'fade'){
+                var g = 1;
+                if(fadeIn > 0 && s < fadeIn) g = s / fadeIn;
+                else if(fadeOut > 0 && s >= len - fadeOut) g = (len - s) / fadeOut;
+                dest[offset + s] += v * g;
+              } else {
+                dest[offset + s] = v;
+              }
             }
             if(c === 0 && onProgress){
               written = offset + s1;
