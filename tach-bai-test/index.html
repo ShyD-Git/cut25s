@@ -608,7 +608,7 @@
           <div class="count-setting">
             <label for="optCount">Số bài trong playlist (nếu Anh biết chắc)</label>
             <input type="number" id="optCount" min="1" max="500" step="1" inputmode="numeric" placeholder="Để trống = tự dò" />
-            <div class="hint">Ví dụ playlist có 7 bài: nhập 7 rồi bấm “Dò lại điểm cắt” — trang chỉ giữ đúng 6 điểm cắt chắc nhất trong số các điểm nghi ngờ tìm được; nếu tìm chưa đủ 6 điểm, trang tự nới ngưỡng dò (lặng ngắn hơn, hụt âm nhẹ hơn cũng tính) tới khi đủ. Để trống thì dò tự do theo các ngưỡng bên dưới như trước.</div>
+            <div class="hint">Ví dụ playlist có 7 bài: nhập 7 là trang tự dò lại ngay (không cần bấm “Dò lại điểm cắt”) — trang chỉ giữ đúng 6 điểm cắt chắc nhất trong số các điểm nghi ngờ tìm được; nếu tìm chưa đủ 6 điểm, trang tự nới ngưỡng dò (lặng ngắn hơn, hụt âm nhẹ hơn cũng tính) tới khi đủ. Để trống thì dò tự do theo các ngưỡng bên dưới như trước.</div>
           </div>
         </div>
 
@@ -754,7 +754,7 @@
 
       <footer class="page-foot">
         Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất rồi nghe lại.
-        <p class="upd">Mã cập nhật: TBP-V13.4 · 07/12/2026</p>
+        <p class="upd">Mã cập nhật: TBP-V13.5 · 08/12/2026</p>
       </footer>
     </div>
 
@@ -2503,13 +2503,25 @@
       });
       syncOutputs();
       setDetectMode('silence');
-      // Đổi số bài đích (hoặc xoá về trống) là dò lại ngay theo số đó
-      $('optCount').addEventListener('change', function () {
-        if (!audioBuffer) return;
+      // Đổi số bài đích (hoặc xoá về trống) là dò lại ngay theo số đó.
+      // 'change' chạy khi Anh xác nhận ô (Enter/chạm ra ngoài); 'input'
+      // debounce 800ms để trên iPhone gõ xong là tự dò lại ngay cả khi
+      // bàn phím vẫn mở. Cả hai gọi chung một hàm để không dò trùng nhau.
+      var countTimer = null;
+      function redetectForCount() {
+        if (!audioBuffer || detecting) return;
         stopPlayback();
         pushUndo();
         detectTracks(false);
         updateAll();
+      }
+      $('optCount').addEventListener('change', function () {
+        if (countTimer) { clearTimeout(countTimer); countTimer = null; }
+        redetectForCount();
+      });
+      $('optCount').addEventListener('input', function () {
+        if (countTimer) clearTimeout(countTimer);
+        countTimer = setTimeout(function () { countTimer = null; redetectForCount(); }, 800);
       });
 
       /* ================= Xuất file ================= */
