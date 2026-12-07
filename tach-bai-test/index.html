@@ -1014,7 +1014,7 @@
               // do xong, trong .then() o tren — khong xoa trang thai o day
               // de khong lat mat dong "Đang đọc file…" truoc khi do xong.
               updateAll();
-              $('editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+              $('loadStatus').scrollIntoView({ behavior: 'smooth', block: 'start' });
             }, function () {
               setStatus($('loadStatus'), 'Không đọc được file này. Trang chỉ mở được file nhạc phổ biến (MP3, M4A, WAV, OGG…). Anh thử chuyển file sang MP3 rồi thả lại.', 'error');
             });
