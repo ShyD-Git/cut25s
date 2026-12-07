@@ -356,6 +356,25 @@
       .list-toolbar .spacer { flex: 1 1 auto; }
       .list-toolbar .count { color: var(--ink-soft); font-size: 14px; }
 
+      /* ---------- Nhập danh sách bài (TBP-V12) ---------- */
+      .import-box { margin-top: 12px; border-top: 1px dashed var(--line-strong); padding-top: 12px; }
+      .import-box label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+      .import-box textarea {
+        width: 100%; min-height: 160px;
+        font: inherit; font-size: 14.5px;
+        color: var(--ink); background: var(--bg);
+        border: 1px solid var(--line-strong); border-radius: 10px;
+        padding: 10px 12px; resize: vertical;
+      }
+      .import-box textarea:focus { border-color: var(--accent); outline: none; }
+      .import-box .hint { font-size: 13px; color: var(--ink-faint); margin: 6px 0 0; }
+      .import-preview { margin-top: 10px; font-size: 14px; color: var(--ink-soft); }
+      .import-preview:empty { display: none; }
+      .import-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+      @media (pointer: coarse) {
+        .import-box .btn, #btnImportList { min-height: 44px; }
+      }
+
       .track-list { display: flex; flex-direction: column; gap: 10px; }
       .track {
         display: flex;
@@ -660,6 +679,17 @@
             <span class="spacer"></span>
             <span class="count" id="listCount"></span>
           </div>
+          <button class="btn" id="btnImportList" type="button">📋 Nhập danh sách bài</button>
+          <div class="import-box hidden" id="importBox">
+            <label for="importText">Dán danh sách bài — mỗi dòng một bài</label>
+            <textarea id="importText" rows="8" placeholder="00:00 Tình ca mùa thu&#10;03:45 - Nắng vàng&#10;[07:30] Mưa chiều&#10;1. 12:10 Hoa nở&#10;Bài hát ở cuối 42:15&#10;hoặc chỉ tên, mỗi dòng một tên"></textarea>
+            <p class="hint">Hiểu các dạng: 00:00 Tên bài · 0:00 - Tên bài · [03:45] Tên bài · 1. 03:45 Tên bài · 01:02:03 Tên bài · Tên bài 03:45. Mốc ở cuối dòng chỉ tính khi tên có từ 2 từ trở lên (tránh nhầm “Track 2:30”); dòng có cả mốc đầu và mốc cuối thì dùng mốc đầu. Mốc cách nhau dưới 2 giây sẽ bị bỏ. Tên dạng “Live at 1:05” vẫn có thể bị hiểu nhầm là mốc cuối dòng — xem kỹ phần xem trước rồi mới bấm Áp dụng. Dòng không có mốc giờ sẽ bị qua khi đã có mốc giờ; nếu không dòng nào có mốc giờ thì các dòng được hiểu là tên bài theo thứ tự.</p>
+            <div class="import-preview" id="importPreview" role="status"></div>
+            <div class="import-actions">
+              <button class="btn primary" id="btnImportApply" type="button" disabled>Áp dụng</button>
+              <button class="btn" id="btnImportClose" type="button">Đóng</button>
+            </div>
+          </div>
           <div class="track-list" id="trackList"></div>
           <div class="empty-state hidden" id="emptyState">Chưa có bài nào. Bấm “Dò lại điểm cắt” hoặc đặt con trỏ rồi bấm “Cắt tại con trỏ”.</div>
           <div class="removed-box hidden" id="removedBox">
@@ -723,7 +753,7 @@
 
       <footer class="page-foot">
         Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất rồi nghe lại.
-        <p class="upd">Mã cập nhật: TBP-V11 · 07/12/2026</p>
+        <p class="upd">Mã cập nhật: TBP-V12 · 07/12/2026</p>
       </footer>
     </div>
 
@@ -771,6 +801,28 @@
         var m = Math.floor(t / 60), s = Math.round(t - m * 60);
         if (s === 60) { m += 1; s = 0; }
         return m + ' phút ' + (s < 10 ? '0' + s : s) + ' giây';
+      }
+      /* Gio hien thi ngan dang mm:ss cho xem truoc danh sach bai (TBP-V12). */
+      function fmtClock(t) {
+        if (!isFinite(t) || t < 0) t = 0;
+        var m = Math.floor(t / 60), s = Math.floor(t - m * 60);
+        return (m < 10 ? '0' + m : '' + m) + ':' + (s < 10 ? '0' + s : '' + s);
+      }
+      /* Doi chuoi gio "mm:ss" hoac "hh:mm:ss" (co the kem .phan giay) ra giay; sai dinh dang tra null. */
+      function parseTimeToken(str) {
+        var m = String(str).trim().match(/^(\d+):(\d{1,2}):(\d{1,2})(?:\.\d+)?$/);
+        if (m) {
+          var hh = parseInt(m[1], 10), mm = parseInt(m[2], 10), ss = parseInt(m[3], 10);
+          if (mm > 59 || ss > 59) return null;
+          return hh * 3600 + mm * 60 + ss;
+        }
+        var m2 = String(str).trim().match(/^(\d+):(\d{1,2})(?:\.\d+)?$/);
+        if (m2) {
+          var mm2 = parseInt(m2[1], 10), ss2 = parseInt(m2[2], 10);
+          if (ss2 > 59) return null;
+          return mm2 * 60 + ss2;
+        }
+        return null;
       }
       function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
       function esc(s) {
@@ -949,6 +1001,7 @@
               $('metaDuration').textContent = fmt(duration) + ' (' + fmtDur(duration) + ')';
               $('metaFormat').textContent = buf.sampleRate + ' Hz · ' + buf.numberOfChannels + ' kênh';
               $('editor').classList.remove('hidden');
+              if ($('importBox')) { $('importBox').classList.add('hidden'); $('importText').value = ''; $('importPreview').textContent = ''; }
               if (buf.sampleRate < fullRate - 1) {
                 setStatus($('loadStatus'), 'File dài nên trang đã giải mã ở chế độ tiết kiệm RAM (tần số mẫu ' + buf.sampleRate + ' Hz) để tránh sập trang — dò bài, tách và xuất file vẫn bình thường, chỉ giảm nhẹ độ chi tiết âm thanh.', 'ok');
               } else {
@@ -2079,6 +2132,195 @@
         renderList();
         updateSummary();
       }
+
+      /* ================= Nhập danh sách bài (TBP-V12) =================
+         Phan tich van ban dan vao thanh danh sach bai.
+         - Co moc gio: moi dong "00:00 Ten bai", "0:00 - Ten bai", "[03:45] Ten bai",
+           "1. 03:45 Ten bai", "01:02:03 Ten bai" (co gio), hoac "Ten bai 03:45".
+           Dong trong / dong khong co moc bi bo qua (dem vao skipped).
+           Moc 00:00 khong tao diem cat; moc vuot do dai file bi bo (droppedOver);
+           moc khong tang dan duoc sap lai theo thoi gian (outOfOrder); moc trung gio bi bo
+           (ghi lai ten bi bo trong droppedDup, khong chi dem so luong).
+           Moc o cuoi dong chi tinh khi ten co tu 2 tu tro len ("Track 2:30" bi bo qua
+           vi ten chi co 1 tu); dong co ca moc dau va moc cuoi thi dung moc dau (bothTimes).
+           Moc cach moc truoc hoac cach cuoi file duoi 2 giay bi bo (droppedClose, tranh bai rong).
+           Dau ":" full-width va chu so full-width duoc chuan hoa ve ASCII truoc khi doc moc;
+           ten bai khong bi chuan hoa Unicode nen giu nguyen dang to hop/dung san.
+         - Chi ten: khong dong nao co moc gio thi moi dong la mot ten bai, theo thu tu.
+         Ten hien thi qua esc() o renderList(), ten file xuat qua safeFileName()
+         o exportSingle()/btnExportEach — ham nay khong tu xu ly ten. */
+      function parseTrackList(text, durationSec) {
+        var lines = String(text || '').split(/\r\n|\r|\n/);
+        var timed = [], untimed = [];
+        var bothTimes = 0, bothExample = '';
+        var startRe = /^\[?\s*((?:\d+:)?\d{1,2}:\d{2}(?:\.\d+)?)\]?\s*[\-–—:.]?\s*(.*)$/;
+        var endRe = /^(.+?)\s+[\-–—:]?\s*((?:\d+:)?\d{1,2}:\d{2}(?:\.\d+)?)\s*$/;
+        var endTimeRe = /((?:\d+:)?\d{1,2}:\d{2}(?:\.\d+)?)\s*$/;
+        lines.forEach(function (raw) {
+          var line = String(raw).trim();
+          if (!line) return;
+          // Chuan hoa dau hai cham va chu so full-width (vd "03：45", "０３：４５") ve ASCII
+          // truoc khi doc moc; ten bai giu nguyen, khong chuan hoa Unicode to hop/dung san.
+          var s = line.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/：/g, ':');
+          s = s.replace(/^\s*\d{1,3}[.\)]\s+/, '').replace(/^\s*[•\*]\s+/, '');
+          var m = s.match(startRe);
+          if (m) {
+            var t = parseTimeToken(m[1]);
+            if (t !== null) {
+              var nm = (m[2] || '').trim();
+              if (endTimeRe.test(nm)) { bothTimes++; if (!bothExample) bothExample = line; }
+              timed.push({ time: t, name: nm });
+              return;
+            }
+          }
+          var m2 = s.match(endRe);
+          if (m2) {
+            var t2 = parseTimeToken(m2[2]);
+            // Moc o cuoi dong chi tinh khi ten co tu 2 tu tro len: "Track 2:30" hay
+            // "Live 1:05" nhieu kha nang la ten kem thoi luong, khong phai moc cat.
+            if (t2 !== null && m2[1].trim().indexOf(' ') >= 0) { timed.push({ time: t2, name: m2[1].trim() }); return; }
+          }
+          untimed.push(s);
+        });
+        if (timed.length) {
+          var sorted = timed.slice().sort(function (a, b) { return a.time - b.time; });
+          var outOfOrder = false;
+          for (var i = 1; i < timed.length; i++) if (timed[i].time < timed[i - 1].time) { outOfOrder = true; break; }
+          var items = [], droppedOver = [], droppedDup = [], droppedClose = [], seen = {}, lastKept = null;
+          sorted.forEach(function (it) {
+            if (durationSec > 0 && it.time >= durationSec) { droppedOver.push(it); return; }
+            if (seen[it.time]) { droppedDup.push(it); return; }
+            if (lastKept !== null && it.time - lastKept < 2) { droppedClose.push({ time: it.time, name: it.name, why: 'gap' }); return; }
+            if (durationSec > 0 && durationSec - it.time < 2) { droppedClose.push({ time: it.time, name: it.name, why: 'end' }); return; }
+            seen[it.time] = 1;
+            lastKept = it.time;
+            items.push(it);
+          });
+          return { mode: 'times', items: items, skipped: untimed.length, skippedLines: untimed.slice(0, 3), droppedOver: droppedOver, droppedDup: droppedDup, droppedClose: droppedClose, outOfOrder: outOfOrder, duplicates: droppedDup.length, bothTimes: bothTimes, bothExample: bothExample };
+        }
+        return { mode: untimed.length ? 'names' : 'none', items: untimed.map(function (n) { return { time: null, name: n }; }), skipped: 0, skippedLines: [], droppedOver: [], droppedDup: [], droppedClose: [], outOfOrder: false, duplicates: 0, bothTimes: 0, bothExample: '' };
+      }
+
+      function fmtDrop(x) { return fmtClock(x.time) + (x.name ? ' ' + x.name : ''); }
+      /* Tom tat cac moc bi bo, ghi ro tung dong (gio + ten), khong chi dem so luong. */
+      function dropSummary(res) {
+        var out = [];
+        if (res.droppedOver.length) out.push('Bỏ ' + res.droppedOver.length + ' mốc vượt độ dài file: ' + res.droppedOver.map(fmtDrop).join('; '));
+        if (res.droppedDup.length) out.push('Bỏ ' + res.droppedDup.length + ' mốc trùng giờ: ' + res.droppedDup.map(fmtDrop).join('; '));
+        if (res.droppedClose.length) out.push('Bỏ ' + res.droppedClose.length + ' mốc quá gần (dưới 2 giây): ' + res.droppedClose.map(function (x) { return fmtDrop(x) + (x.why === 'end' ? ' (gần cuối file)' : ' (gần mốc trước)'); }).join('; '));
+        return out.join(' ');
+      }
+
+      /* Xem truoc ket qua phan tich truoc khi ap dung (khong doi du lieu). */
+      function previewImportList() {
+        var el = $('importPreview'), btn = $('btnImportApply');
+        var res = parseTrackList($('importText').value, duration);
+        if (res.mode === 'none') {
+          el.textContent = 'Chưa có dòng nào để hiểu — dán danh sách bài vào ô trên.';
+          if (btn) btn.disabled = true;
+          return res;
+        }
+        /* Che do 'times' co the co items rong khi tat ca moc deu bi bo: de nhanh
+           'times' ben duoi tu xu ly (bao ro moc bi bo), khong tra ve som o day. */
+        var parts = [];
+        if (res.mode === 'times') {
+          if (!res.items.length) {
+            el.textContent = 'Các mốc đều bị bỏ nên chưa áp dụng được. ' + dropSummary(res);
+            if (btn) btn.disabled = true;
+            return res;
+          }
+          var last = res.items[res.items.length - 1].time;
+          parts.push('Hiểu được ' + res.items.length + ' bài, mốc cuối ' + fmtClock(last) + '.');
+          if (res.bothTimes) parts.push(res.bothTimes + ' dòng có cả mốc đầu và mốc cuối — đã dùng mốc đầu, giữ phần cuối làm tên (vd: “' + res.bothExample + '”).');
+          if (res.outOfOrder) parts.push('Đã sắp lại các mốc theo thời gian.');
+          var ds = dropSummary(res);
+          if (ds) parts.push(ds + '.');
+          if (res.skipped) parts.push('Bỏ qua ' + res.skipped + ' dòng không có mốc giờ' + (res.skippedLines.length ? ' (vd: “' + res.skippedLines.join('”; “') + '”)' : '') + '.');
+          parts.push('Bấm Áp dụng để đặt điểm cắt đúng các mốc này.');
+        } else {
+          var cur = activeTracks().length;
+          parts.push('Hiểu được ' + res.items.length + ' tên, sẽ gán theo thứ tự ' + cur + ' bài đang có.');
+          if (res.items.length !== cur) parts.push('Lệch ' + Math.abs(res.items.length - cur) + ' tên so với số bài — chỉ gán phần trùng, không tự cắt thêm hay gộp.');
+        }
+        el.textContent = parts.join(' ');
+        if (btn) btn.disabled = false;
+        return res;
+      }
+
+      /* Ap dung danh sach da phan tich; co pushUndo() de Hoan tac duoc. */
+      function applyImportList() {
+        if (!audioBuffer || !duration) return;
+        var res = parseTrackList($('importText').value, duration);
+        if (res.mode === 'none' || !res.items.length) {
+          var em = 'Chưa có dòng nào để áp dụng — dán danh sách bài vào ô trên rồi bấm Áp dụng.';
+          if (res.mode === 'times') em = 'Các mốc đều bị bỏ nên chưa áp dụng được. ' + dropSummary(res);
+          setStatus($('loadStatus'), em, 'error');
+          return;
+        }
+        stopPlayback();
+        pushUndo();
+        if (res.mode === 'times') {
+          var cuts = res.items.filter(function (it) { return it.time > 0; }).map(function (it) { return it.time; });
+          var bounds = [0].concat(cuts).concat([duration]);
+          var old = tracks;
+          var newTracks = [];
+          var usedNames = {};
+          for (var b = 0; b < bounds.length - 1; b++) {
+            var name = '';
+            // Ten trong danh sach nhap duoc uu tien tuyet doi: chi khi dong khong co ten
+            // moi lay ten cu gan nhat (trong 2,5s). Ten nguoi dung vua nhap khong bao gio
+            // bi ten cu ghi de.
+            for (var k = 0; k < res.items.length; k++) {
+              if (Math.abs(res.items[k].time - bounds[b]) < 0.001 && res.items[k].name) { name = res.items[k].name; break; }
+            }
+            if (!name) {
+              // Ten cu da dung cho doan truoc thi khong dung lai cho doan sau (vd cat o
+              // 00:02 sau bai cu bat dau 00:00: doan sau khong lay lai ten cu do nua ma
+              // roi ve "Bài N"). Ten nhap trung nhau trong danh sach thi giu nguyen vi
+              // do la du lieu nguoi dung tu go, chi chong lap o duong ten cu.
+              var best = null, bestD = 2.5;
+              for (var o = 0; o < old.length; o++) {
+                if (usedNames[old[o].name]) continue;
+                var d = Math.abs(old[o].start - bounds[b]);
+                if (d < bestD) { bestD = d; best = old[o]; }
+              }
+              if (best) name = best.name;
+            }
+            if (name) usedNames[name] = 1;
+            newTracks.push({ id: nextId++, start: bounds[b], end: bounds[b + 1], name: name || ('Bài ' + (b + 1)), removed: false });
+          }
+          tracks = newTracks;
+          order = tracks.map(function (t) { return t.id; });
+          var msg = 'Đã áp dụng danh sách bài: tách thành ' + tracks.length + ' bài theo ' + cuts.length + ' mốc giờ.';
+          if (res.bothTimes) msg += ' ' + res.bothTimes + ' dòng có cả mốc đầu và mốc cuối — đã dùng mốc đầu.';
+          if (res.outOfOrder) msg += ' Các mốc đã được sắp lại theo thời gian.';
+          var ds2 = dropSummary(res);
+          if (ds2) msg += ' ' + ds2 + '.';
+          if (res.skipped) msg += ' Đã bỏ qua ' + res.skipped + ' dòng không có mốc giờ.';
+          setStatus($('loadStatus'), msg, 'ok');
+        } else {
+          var cur = activeTracks();
+          var n = Math.min(res.items.length, cur.length);
+          for (var i = 0; i < n; i++) cur[i].name = res.items[i].name;
+          var msg2 = 'Đã gán tên cho ' + n + ' bài theo danh sách.';
+          if (res.items.length > cur.length) msg2 += ' Thừa ' + (res.items.length - cur.length) + ' tên so với số bài — các tên thừa chưa được dùng.';
+          else if (res.items.length < cur.length) msg2 += ' Thiếu ' + (cur.length - res.items.length) + ' tên — các bài còn lại giữ tên cũ.';
+          setStatus($('loadStatus'), msg2, 'ok');
+        }
+        $('importBox').classList.add('hidden');
+        updateAll();
+      }
+
+      $('btnImportList').addEventListener('click', function () {
+        if (!audioBuffer) return;
+        var box = $('importBox');
+        var willShow = box.classList.contains('hidden');
+        box.classList.toggle('hidden', !willShow);
+        if (willShow) { previewImportList(); $('importText').focus(); }
+      });
+      $('importText').addEventListener('input', previewImportList);
+      $('btnImportApply').addEventListener('click', applyImportList);
+      $('btnImportClose').addEventListener('click', function () { $('importBox').classList.add('hidden'); });
 
       /* Kéo thả đổi thứ tự bằng Pointer Events (chuột + cảm ứng) */
       function attachDrag(card, track) {
