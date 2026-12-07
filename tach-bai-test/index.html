@@ -474,15 +474,16 @@
 
       .status {
         margin-top: 14px;
-        font-size: 14.5px;
+        font-size: 16px;
+        font-weight: 600;
         border-radius: 10px;
-        padding: 10px 14px;
+        padding: 12px 14px;
         display: none;
       }
       .status.show { display: block; }
       .status.info { background: var(--accent-soft); color: var(--ink); }
       .status.error { background: rgba(194, 59, 46, 0.12); color: var(--danger); }
-      .status.ok { background: var(--accent-alt-soft); color: var(--ink); }
+      .status.ok { background: var(--accent-alt-soft); color: var(--ink); border-left: 5px solid var(--accent); }
       progress { width: 100%; height: 10px; margin-top: 12px; accent-color: var(--accent); display: none; }
       progress.show { display: block; }
 
@@ -628,8 +629,8 @@
             </div>
             <div class="setting">
               <label for="optMinTrack">Bài ngắn nhất <output class="mono" id="outMinTrack">20 giây</output></label>
-              <input type="range" id="optMinTrack" min="5" max="90" step="1" value="20" />
-              <div class="hint">Đoạn nào ngắn hơn mức này sẽ tự gộp vào bài kề bên (tránh cắt vụn đoạn dạo đầu / kết thúc).</div>
+              <input type="range" id="optMinTrack" min="5" max="300" step="1" value="20" />
+              <div class="hint">Đoạn nào ngắn hơn mức này sẽ tự gộp vào bài kề bên (tránh cắt vụn đoạn dạo đầu / kết thúc). Nhạc 3–5 phút/bài thì để 120–180 giây.</div>
             </div>
           </div>
           <label class="dip-row" for="optDip">
@@ -753,7 +754,7 @@
 
       <footer class="page-foot">
         Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất rồi nghe lại.
-        <p class="upd">Mã cập nhật: TBP-V13 · 07/12/2026</p>
+        <p class="upd">Mã cập nhật: TBP-V13.1 · 07/12/2026</p>
       </footer>
     </div>
 
@@ -996,17 +997,22 @@
               viewStart = 0;
               viewSpan = duration;
               computePeaksAndRms(buf);
-              detectTracks(true);
+              detectTracks(true).then(function () {
+                // Chi hien xac nhan khi file nay van la file dang mo va
+                // da do xong co bai (neu do loi thi giu nguyen bao loi).
+                if (audioBuffer !== buf || !tracks.length) return;
+                var msg = 'Đã nhập file “' + file.name + '” — dài ' + fmtDur(duration) + ', tách được ' + tracks.length + ' bài. Anh nghe thử từng bài để kiểm tra điểm cắt.';
+                if (buf.sampleRate < fullRate - 1) msg += ' File dài nên trang đã giải mã ở chế độ tiết kiệm RAM (tần số mẫu ' + buf.sampleRate + ' Hz) để tránh sập trang — dò bài, tách và xuất file vẫn bình thường, chỉ giảm nhẹ độ chi tiết âm thanh.';
+                setStatus($('loadStatus'), msg, 'ok');
+              });
               $('metaName').textContent = file.name;
               $('metaDuration').textContent = fmt(duration) + ' (' + fmtDur(duration) + ')';
               $('metaFormat').textContent = buf.sampleRate + ' Hz · ' + buf.numberOfChannels + ' kênh';
               $('editor').classList.remove('hidden');
               if ($('importBox')) { $('importBox').classList.add('hidden'); $('importText').value = ''; $('importPreview').textContent = ''; }
-              if (buf.sampleRate < fullRate - 1) {
-                setStatus($('loadStatus'), 'File dài nên trang đã giải mã ở chế độ tiết kiệm RAM (tần số mẫu ' + buf.sampleRate + ' Hz) để tránh sập trang — dò bài, tách và xuất file vẫn bình thường, chỉ giảm nhẹ độ chi tiết âm thanh.', 'ok');
-              } else {
-                clearStatus($('loadStatus'));
-              }
+              // Thong bao xac nhan (kem ghi chu RAM neu co) se hien khi
+              // do xong, trong .then() o tren — khong xoa trang thai o day
+              // de khong lat mat dong "Đang đọc file…" truoc khi do xong.
               updateAll();
               $('editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
             }, function () {
@@ -2487,7 +2493,7 @@
         var st = settings();
         $('outThreshold').textContent = '−' + Math.abs(st.db) + ' dB';
         $('outMinSilence').textContent = String(st.minSilence).replace('.', ',') + ' giây';
-        $('outMinTrack').textContent = st.minTrack + ' giây';
+        $('outMinTrack').textContent = st.minTrack >= 60 ? (Math.floor(st.minTrack / 60) + ' phút' + (st.minTrack % 60 ? ' ' + (st.minTrack % 60) + ' giây' : '')) : st.minTrack + ' giây';
         if ($('optChangeSens')) $('outChangeSens').textContent = $('optChangeSens').value;
         if ($('optChangeWin')) $('outChangeWin').textContent = $('optChangeWin').value + ' giây';
       }
