@@ -119,9 +119,9 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 .formats{margin-top:14px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600}
 
 /* Status / progress */
-.status{display:none;margin-top:14px;padding:12px 14px;border-radius:12px;font-size:13.5px;line-height:1.45}
+.status{display:none;margin-top:14px;padding:12px 14px;border-radius:12px;font-size:16px;font-weight:600;line-height:1.45}
 .status.show{display:block}
-.status.loading{background:var(--accent-soft);border:1px solid var(--line)}
+.status.loading{background:var(--accent-soft);border:1px solid var(--line);border-left:5px solid var(--accent)}
 .status.error{background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d}
 @media(prefers-color-scheme: dark){.status.error{background:#2b1414;border-color:#4a1f1f;color:#fca5a5}}
 .progress{display:none;margin-top:12px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
@@ -457,7 +457,7 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
   </div>
   <p class="note">Các file khác nhau về định dạng, số kênh hay tần số mẫu đều được trang tự quy về cùng một chuẩn trước khi ghép. File MP3 xuất ra được cắt theo số frame gần nhất với độ dài thật (lệch tối đa khoảng 0,01 giây) nên đưa vào CapCut không bị thừa đoạn trống ở đuôi. File rất dài (vài chục phút trở lên) ngốn nhiều RAM khi giải mã, nên trang tự giải mã các file đó ở tần số mẫu thấp hơn cho vừa bộ nhớ điện thoại — nếu trang vẫn bị tải lại, Anh chia ra ghép từng đợt ngắn hơn.</p>
   <footer class="foot">
-    <p class="upd">Mã cập nhật: GN-V4 · 06/12/2026</p>
+    <p class="upd">Mã cập nhật: GN-V4.1 · 07/12/2026</p>
   </footer>
 </div>
 

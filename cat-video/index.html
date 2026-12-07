@@ -123,12 +123,12 @@ button, [role="button"], select, summary, input:not([type="checkbox"], [type="ra
 .formats{margin-top:14px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600}
 
 /* Status */
-.status{display:none;margin-top:14px;padding:12px 14px;border-radius:12px;font-size:13.5px;line-height:1.45}
+.status{display:none;margin-top:14px;padding:12px 14px;border-radius:12px;font-size:16px;font-weight:600;line-height:1.45}
 .status.show{display:block}
-.status.loading{background:var(--accent-soft);border:1px solid var(--line)}
+.status.loading{background:var(--accent-soft);border:1px solid var(--line);border-left:5px solid var(--accent)}
 .status.error{background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d}
 @media(prefers-color-scheme: dark){.status.error{background:#2b1414;border-color:#4a1f1f;color:#fca5a5}}
-.status.ok{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}
+.status.ok{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-left:5px solid var(--accent)}
 @media(prefers-color-scheme: dark){.status.ok{background:#0b2e22;border-color:#14532d;color:#6ee7b7}}
 
 /* Progress */
@@ -387,7 +387,7 @@ button, [role="button"], select, summary, input:not([type="checkbox"], [type="ra
 
   <p class="note">Trang chỉ đọc file Anh chọn ngay trên máy — video không được tải lên đâu cả.</p>
   <footer class="foot">
-    <p class="upd">CV-V2</p>
+    <p class="upd">Mã cập nhật: CV-V2.1 · 07/12/2026</p>
   </footer>
 </div>
 
@@ -579,8 +579,9 @@ function finishLoad(d){
   equalSplit();
   buildDraftRows();
   applySegments(true);
-  hideStatus();
-  $('fileCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  showStatus('Đã nhập file “'+state.file.name+'” — dài '+fmtTC(state.duration)+', đã chia thành '+state.segCount+' đoạn. Anh chỉnh mốc giờ rồi bấm Xuất đoạn để lưu.', 'ok');
+  // Cuon toi hop thong bao de Anh thay ngay xac nhan vua nap file
+  $('statusBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 /* ---------- Segment draft model ---------- */

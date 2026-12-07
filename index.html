@@ -235,10 +235,10 @@ a.vibe-item:active{background:var(--surface-2)}
 
 /* States */
 .status{
-  display:none;margin-top:14px;padding:12px 14px;border-radius:12px;font-size:13.5px;line-height:1.45;
+  display:none;margin-top:14px;padding:12px 14px;border-radius:12px;font-size:16px;font-weight:600;line-height:1.45;
 }
 .status.show{display:block}
-.status.loading{background:var(--accent-soft);border:1px solid var(--line)}
+.status.loading{background:var(--accent-soft);border:1px solid var(--line);border-left:5px solid var(--accent)}
 .status.error{background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d}
 @media(prefers-color-scheme: dark){.status.error{background:#2b1414;border-color:#4a1f1f;color:#fca5a5}}
 .progress{height:6px;background:var(--surface-2);border-radius:999px;overflow:hidden;margin-top:10px;display:none}
@@ -436,7 +436,7 @@ a.vibe-item:active{background:var(--surface-2)}
   </div>
   <p class="note">File dài thì lần cắt đầu lâu hơn vài giây. Đoạn MP3 đã cắt đúng độ dài từng đoạn nên ghép vào CapCut không còn dư đuôi.</p>
   <footer class="foot">
-    <p class="upd">Mã cập nhật: CN25S-V25 · 07/12/2026</p>
+    <p class="upd">Mã cập nhật: CN25S-V25.1 · 07/12/2026</p>
   </footer>
 </div>
 
@@ -1525,14 +1525,14 @@ try{
       refreshDownloadLabels();
       setProgress(100);
       setTimeout(function(){ setProgress(null); }, 350);
+      var loadMsg = 'Đã nhập file “'+file.name+'” — dài '+fmt(duration)+', đã cắt thành '+count+' đoạn. Anh nghe thử rồi bấm Chia sẻ để lưu.';
       if(rateLowered){
-        showStatus('File dài nên trang đã giải mã ở tần số mẫu '+buffer.sampleRate+' Hz (chế độ tiết kiệm RAM) để tránh sập trang — vẫn cắt, nghe thử và xuất bình thường, chỉ giảm nhẹ độ chi tiết âm thanh.', 'loading');
-      } else {
-        hideStatus();
+        loadMsg += ' File dài nên trang đã giải mã ở tần số mẫu '+buffer.sampleRate+' Hz (chế độ tiết kiệm RAM) để tránh sập trang — vẫn cắt, nghe thử và xuất bình thường, chỉ giảm nhẹ độ chi tiết âm thanh.';
       }
-      // scroll to list on mobile
+      showStatus(loadMsg, 'loading');
+      // Cuon toi hop thong bao de Anh thay ngay xac nhan vua nap file
       setTimeout(function(){
-        fileCard.scrollIntoView({behavior:'smooth', block:'start'});
+        statusBox.scrollIntoView({behavior:'smooth', block:'start'});
       }, 80);
     }catch(err){
       console.error(err);

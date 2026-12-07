@@ -119,9 +119,9 @@ button{font-family:inherit}
 .formats{margin-top:14px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600}
 
 /* Status */
-.status{display:none;margin-top:14px;padding:12px 14px;border-radius:12px;font-size:13.5px;line-height:1.45}
+.status{display:none;margin-top:14px;padding:12px 14px;border-radius:12px;font-size:16px;font-weight:600;line-height:1.45}
 .status.show{display:block}
-.status.loading{background:var(--accent-soft);border:1px solid var(--line)}
+.status.loading{background:var(--accent-soft);border:1px solid var(--line);border-left:5px solid var(--accent)}
 .status.error{background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d}
 @media(prefers-color-scheme: dark){.status.error{background:#2b1414;border-color:#4a1f1f;color:#fca5a5}}
 .progress{display:none;margin-top:12px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
@@ -533,7 +533,7 @@ button{font-family:inherit}
   </div>
   <p class="note">Bài ghép nối các đoạn khít nhau, không chèn khoảng lặng. File MP3 xuất ra được cắt theo số frame gần nhất với độ dài thật (lệch tối đa khoảng 0,01 giây) nên đưa vào CapCut không bị thừa đoạn trống ở đuôi.</p>
   <footer class="foot">
-    <p class="upd">Mã cập nhật: XTN-V17 · 07/12/2026</p>
+    <p class="upd">Mã cập nhật: XTN-V17.1 · 07/12/2026</p>
   </footer>
 </div>
 
@@ -2351,8 +2351,11 @@ try{
       refreshMergeCard();
       setProgress(100, 'Tải xong — đã cắt ' + segments.length + ' đoạn');
       setTimeout(function(){ setProgress(null); }, 900);
-      hideStatus();
-      setTimeout(function(){ fileCard.scrollIntoView({behavior:'smooth', block:'start'}); }, 80);
+      var loadMsg = 'Đã nhập file “'+file.name+'” — dài '+fmt(buffer.duration)+', đã chia thành '+segments.length+' đoạn. Anh nghe thử bài gốc, chỉnh mốc giờ rồi bấm Xáo trộn.';
+      if(loweredRate) loadMsg += ' File dài nên đã giải mã ở chế độ tiết kiệm RAM (tần số mẫu thấp hơn) để tránh sập trang — vẫn cắt, ghép và xuất bình thường, chỉ giảm nhẹ độ chi tiết âm thanh.';
+      showStatus(loadMsg, 'loading');
+      // Cuon toi hop thong bao de Anh thay ngay xac nhan vua nap file
+      setTimeout(function(){ statusBox.scrollIntoView({behavior:'smooth', block:'start'}); }, 80);
     }catch(err){
       console.error(err);
       if(decodeTimer){ clearInterval(decodeTimer); decodeTimer = null; }
