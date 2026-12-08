@@ -428,7 +428,17 @@
       .track input.name:focus { border-color: var(--accent); outline: none; }
       .track .meta { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 6px; font-size: 13.5px; color: var(--ink-soft); }
       .track .meta .range { color: var(--ink); font-weight: 500; }
-      .track .actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+      .track .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+      .cut-listen { min-height: 44px; }
+      .cut-listen.playing { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .cut-progress { display: none; margin-top: 8px; }
+      .cut-progress.on { display: block; }
+      .cut-progress .bar { position: relative; height: 12px; border-radius: 999px; background: var(--bg-raise); border: 1px solid var(--line); overflow: hidden; }
+      .cut-progress .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: var(--accent); }
+      .cut-progress .mark { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: #e5484d; }
+      .cut-progress .lbl { font-size: 12.5px; color: var(--ink-soft); margin-top: 5px; }
+      .track.short-seg { border-color: #d97706; }
+      .track.short-seg .short-tag { color: #b45309; font-weight: 700; }
       .track .move-col { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
       .mini-btn {
         appearance: none;
@@ -754,7 +764,7 @@
 
       <footer class="page-foot">
         Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất rồi nghe lại.
-        <p class="upd">Mã cập nhật: TBP-V13.5 · 08/12/2026</p>
+        <p class="upd">Mã cập nhật: TBP-V13.6 · 08/12/2026</p>
       </footer>
     </div>
 
@@ -1855,7 +1865,7 @@
         if (!play) return null;
         var el = audioCtx.currentTime - play.startedAt;
         var rate = play.rate || 1;
-        if (play.mode === 'file' || play.mode === 'track') {
+        if (play.mode === 'file' || play.mode === 'track' || play.mode === 'cut') {
           var t = play.offset + el * rate;
           return t <= play.until ? t : null;
         }
@@ -1894,6 +1904,14 @@
         $('btnStop').disabled = true;
         $('clockPlay').textContent = '—';
         markPlayingCards();
+        // Reset nút nghe quanh điểm cắt (V16): ẩn thanh chạy, trả lại nhãn nút
+        var cutBtns = document.querySelectorAll('.js-cutlisten');
+        for (var ci = 0; ci < cutBtns.length; ci++) {
+          cutBtns[ci].classList.remove('playing');
+          cutBtns[ci].textContent = 'Nghe quanh điểm cắt';
+        }
+        var cutBars = document.querySelectorAll('.cut-progress.on');
+        for (var cj = 0; cj < cutBars.length; cj++) cutBars[cj].classList.remove('on');
         drawWave();
       }
 
@@ -1919,6 +1937,7 @@
           }
         }
         markPlayingCards();
+        updateCutProgress();
         drawWave();
         rafId = requestAnimationFrame(tick);
       }
@@ -1962,6 +1981,61 @@
         src.connect(ctx.destination);
         src.start(0, startAt, Math.max(0.05, track.end - startAt));
         beginPlay({ mode: 'track', sources: [src], startedAt: ctx.currentTime, offset: startAt, until: track.end, trackId: track.id, rate: playRate, dead: false });
+      }
+
+      /* Nghe quanh điểm cắt (V16, Vòng 16): phát 3s trước + 3s sau điểm cắt,
+         một mạch. Chặn theo đầu/cuối file và theo đầu/cuối hai bài kề điểm
+         cắt (bài kề ngắn hơn 3s thì chỉ nghe đến hết bài đó). Chỉ đọc: không
+         đổi điểm cắt, không pushUndo. Dùng chung audioBuffer đã nạp, không
+         sao chép ArrayBuffer. Bấm lại cùng nút thì dừng; beginPlay() đã dừng
+         mọi phát khác trước nên chỉ một điểm phát tại một thời điểm. */
+      function startCutListen(cutTime, prevSeg, nextSeg) {
+        if (play && play.mode === 'cut' && play.cutTime === cutTime) { stopPlayback(); return; }
+        if (!audioBuffer) return;
+        var ctx = ensureCtx();
+        var winStart = Math.max(0, cutTime - 3);
+        var winEnd = Math.min(duration, cutTime + 3);
+        if (prevSeg) winStart = Math.max(winStart, prevSeg.start);
+        if (nextSeg) winEnd = Math.min(winEnd, nextSeg.end);
+        if (winEnd - winStart < 0.05) return;
+        var src = ctx.createBufferSource();
+        src.buffer = audioBuffer;
+        src.playbackRate.value = playRate;
+        src.connect(ctx.destination);
+        src.start(0, winStart, winEnd - winStart);
+        beginPlay({ mode: 'cut', sources: [src], startedAt: ctx.currentTime, offset: winStart, until: winEnd, cutTime: cutTime, winStart: winStart, winEnd: winEnd, rate: playRate, dead: false });
+        showCutProgress(cutTime, winStart, winEnd);
+      }
+      function showCutProgress(cutTime, winStart, winEnd) {
+        var bars = document.querySelectorAll('.cut-progress');
+        for (var i = 0; i < bars.length; i++) {
+          var on = parseFloat(bars[i].getAttribute('data-cut')) === cutTime;
+          bars[i].classList.toggle('on', on);
+          if (on) {
+            var mark = bars[i].querySelector('.mark');
+            var frac = (cutTime - winStart) / Math.max(0.05, winEnd - winStart);
+            if (mark) mark.style.left = (frac * 100).toFixed(1) + '%';
+            var fill = bars[i].querySelector('.fill');
+            if (fill) fill.style.width = '0%';
+            var lbl = bars[i].querySelector('.lbl');
+            if (lbl) lbl.textContent = 'Đang nghe ' + fmt(winStart) + ' → ' + fmt(winEnd) + ' · vạch đỏ là điểm cắt ' + fmt(cutTime);
+          }
+        }
+        var btns = document.querySelectorAll('.js-cutlisten');
+        for (var j = 0; j < btns.length; j++) {
+          var isThis = parseFloat(btns[j].getAttribute('data-cut')) === cutTime;
+          btns[j].classList.toggle('playing', isThis);
+          btns[j].textContent = isThis ? '■ Dừng nghe' : 'Nghe quanh điểm cắt';
+        }
+      }
+      function updateCutProgress() {
+        var bar = document.querySelector('.cut-progress.on');
+        if (!bar || !play || play.mode !== 'cut') return;
+        var t = currentPlayTime();
+        var frac = t === null ? 1 : (t - play.winStart) / Math.max(0.05, play.winEnd - play.winStart);
+        frac = Math.max(0, Math.min(1, frac));
+        var fill = bar.querySelector('.fill');
+        if (fill) fill.style.width = (frac * 100).toFixed(1) + '%';
       }
 
       function startSequencePlayback(fromIdx, fromOffset) {
@@ -2087,12 +2161,17 @@
         $('emptyState').classList.toggle('hidden', ordered.length > 0);
         $('listCount').textContent = ordered.length ? (ordered.length + ' bài · tổng ' + fmt(ordered.reduce(function (a, t) { return a + (t.end - t.start); }, 0))) : '';
         $('metaCount').textContent = activeTracks().length;
+        var totalLen = ordered.reduce(function (a, t) { return a + (t.end - t.start); }, 0);
+        var avgLen = ordered.length ? totalLen / ordered.length : 0;
 
         ordered.forEach(function (t, idx) {
-          var card = document.createElement('div');
-          card.className = 'track' + (idx % 2 === 1 ? ' alt' : '');
-          card.setAttribute('data-id', t.id);
           var naturalIdx = tracks.indexOf(t);
+          var segLen = t.end - t.start;
+          var isShort = ordered.length > 1 && avgLen > 0 && segLen < 0.5 * avgLen;
+          var hasCut = naturalIdx < tracks.length - 1 && !tracks[naturalIdx + 1].removed;
+          var card = document.createElement('div');
+          card.className = 'track' + (idx % 2 === 1 ? ' alt' : '') + (isShort ? ' short-seg' : '');
+          card.setAttribute('data-id', t.id);
           card.innerHTML =
             '<div class="stripe"></div>' +
             '<div class="drag-handle" title="Kéo để đổi vị trí" aria-label="Kéo để đổi vị trí">' +
@@ -2105,15 +2184,17 @@
               '</div>' +
               '<div class="meta">' +
                 '<span class="range mono">' + fmt(t.start) + ' → ' + fmt(t.end) + '</span>' +
-                '<span>Dài: <span class="mono">' + fmt(t.end - t.start) + '</span></span>' +
+                '<span>Dài: <span class="mono">' + fmt(segLen) + '</span>' + (isShort ? ' <span class="short-tag">ngắn bất thường</span>' : '') + '</span>' +
                 '<span>Bài gốc số ' + (naturalIdx + 1) + '</span>' +
               '</div>' +
               '<div class="actions">' +
                 '<button class="icon-btn js-preview" type="button" aria-label="Nghe thử bài này">▶</button>' +
                 '<button class="mini-btn js-down1" type="button">Tải bài này</button>' +
                 (naturalIdx < tracks.length - 1 && !tracks[naturalIdx + 1].removed ? '<button class="mini-btn js-merge" type="button">Gộp với bài sau</button>' : '') +
+                (hasCut ? '<button class="mini-btn cut-listen js-cutlisten" type="button" data-cut="' + t.end + '">Nghe quanh điểm cắt</button>' : '') +
                 '<button class="mini-btn danger js-remove" type="button">Loại bỏ</button>' +
               '</div>' +
+              (hasCut ? '<div class="cut-progress" data-cut="' + t.end + '"><div class="bar"><div class="fill"></div><div class="mark"></div></div><div class="lbl"></div></div>' : '') +
             '</div>' +
             '<div class="move-col">' +
               '<button class="icon-btn js-up" type="button" aria-label="Đưa lên trước" ' + (idx === 0 ? 'disabled' : '') + '>▲</button>' +
@@ -2128,6 +2209,11 @@
           card.querySelector('.js-preview').addEventListener('click', function () {
             if (play && play.mode === 'track' && play.trackId === t.id) stopPlayback();
             else startTrackPlayback(t);
+          });
+          var cb = card.querySelector('.js-cutlisten');
+          if (cb) cb.addEventListener('click', function () {
+            var nx = tracks[naturalIdx + 1];
+            startCutListen(t.end, t, nx && !nx.removed ? nx : null);
           });
           card.querySelector('.js-down1').addEventListener('click', function () { exportSingle(t); });
           var mg = card.querySelector('.js-merge');
