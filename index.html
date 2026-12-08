@@ -437,7 +437,7 @@ a.vibe-item:active{background:var(--surface-2)}
   </div>
   <p class="note">File dài thì lần cắt đầu lâu hơn vài giây. Đoạn MP3 đã cắt đúng độ dài từng đoạn nên ghép vào CapCut không còn dư đuôi.</p>
   <footer class="foot">
-    <p class="upd">Mã cập nhật: CN25S-V25.3 · 08/12/2026</p>
+    <p class="upd">Mã cập nhật: CN25S-V25.4 · 08/12/2026</p>
   </footer>
 </div>
 
@@ -1379,24 +1379,51 @@ try{
           var pv = parseDurationInput(input.value);
           return (isFinite(pv) && !isNaN(pv) && pv > 0) ? pv : segRef.duration;
         }
-        // Act on pointerdown, BEFORE focus leaves the box. Applying a
-        // new length re-renders the whole list; when that rebuild was
-        // triggered by the blur 'change' event it destroyed the very
-        // button being pressed, the click never landed, and a typed
-        // decimal looked like it "couldn't be entered". preventDefault
-        // keeps focus in the box (no blur, no 'change'), and the
-        // timestamp stops the click that follows from applying twice.
-        // A plain 'click' handler stays as fallback because keyboard
-        // Enter/Space on a focused button fires click only.
+        // Tap-only activation (Vòng 21): these buttons used to fire on
+        // pointerdown, so scrolling the list with a finger that happened
+        // to land on a button re-cut the segment. Now the action runs
+        // only on pointerup, and only if the finger barely moved (a
+        // tap); a scroll (finger moved past TAP_SLOP) does nothing.
+        // pointerdown still calls preventDefault to keep focus in the
+        // length box, so the blur 'change' handler cannot re-render the
+        // list and destroy the button before the tap lands — the reason
+        // pointerdown was used in the first place. The click handler
+        // stays as fallback for keyboard Enter/Space (click only, no
+        // pointer events). Two timestamps stop one tap from applying
+        // twice: handledAt after a pointerup tap, suppressClickAt after
+        // a pointerup/pointercancel that followed movement (a mouse
+        // drag still fires click, so it needs its own guard; on touch
+        // a scroll fires no click at all).
+        var TAP_SLOP = 10; // px — finger travel allowed for a tap
         var handledAt = 0;
+        var suppressClickAt = 0;
         function bindAction(btn, fn){
+          var downX = 0, downY = 0, downId = null, moved = false;
           btn.addEventListener('pointerdown', function(e){
             e.preventDefault();
+            downX = e.clientX; downY = e.clientY; downId = e.pointerId; moved = false;
+          });
+          btn.addEventListener('pointermove', function(e){
+            if(downId === null || e.pointerId !== downId) return;
+            if(Math.abs(e.clientX - downX) > TAP_SLOP || Math.abs(e.clientY - downY) > TAP_SLOP) moved = true;
+          });
+          function finishTap(e){
+            if(downId === null) return;
+            if(e.pointerId != null && e.pointerId !== downId) return;
+            var wasMoved = moved || Math.abs(e.clientX - downX) > TAP_SLOP || Math.abs(e.clientY - downY) > TAP_SLOP;
+            downId = null;
+            if(wasMoved){ suppressClickAt = Date.now(); return; }
             handledAt = Date.now();
             fn();
+          }
+          btn.addEventListener('pointerup', finishTap);
+          btn.addEventListener('pointercancel', function(){
+            if(downId !== null && moved) suppressClickAt = Date.now();
+            downId = null;
           });
           btn.addEventListener('click', function(){
-            if(Date.now() - handledAt < 600) return;
+            var now = Date.now();
+            if(now - handledAt < 600 || now - suppressClickAt < 600) return;
             fn();
           });
         }
