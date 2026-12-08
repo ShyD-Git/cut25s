@@ -723,7 +723,7 @@
         <!-- ======= Xuất file ======= -->
         <div class="panel">
           <h2>Xuất file</h2>
-          <p class="panel-sub">Xuất tất cả bài theo đúng thứ tự ở danh sách trên thành 1 file, hoặc tải riêng từng bài.</p>
+          <p class="panel-sub">Xuất tất cả bài theo đúng thứ tự ở danh sách trên thành 1 file, hoặc tải riêng từng bài trong 1 file ZIP.</p>
           <div class="export-grid">
             <div class="field">
               <label for="expFormat">Định dạng</label>
@@ -750,7 +750,7 @@
           </div>
           <div class="export-actions">
             <button class="btn primary" id="btnExportAll" type="button">Xuất 1 file theo thứ tự mới</button>
-            <button class="btn" id="btnExportEach" type="button">Tải riêng từng bài</button>
+            <button class="btn" id="btnExportEach" type="button">Tải ZIP từng bài</button>
             <button class="btn primary" id="btnSaveShare" type="button" style="display:none">Lưu / Chia sẻ</button>
           </div>
           <p class="export-summary" id="exportSummary"></p>
@@ -776,7 +776,7 @@
 
       <footer class="page-foot">
         Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất, hoặc bấm nút -/+ ở thẻ bài để dời điểm cắt từng bước 0,5s/0,05s, rồi nghe lại.
-        <p class="upd">Mã cập nhật: TBP-V13.9 · 08/12/2026</p>
+        <p class="upd">Mã cập nhật: TBP-V13.11 · 08/12/2026</p>
       </footer>
     </div>
 
@@ -2863,10 +2863,9 @@
       }
       function deliver(blob, filename, stage) {
         // stage = true: giữ file lại và hiện nút (Xuất 1 file, xuất 1
-        // bài). stage falsy: giao ngay như cũ (Tải riêng từng bài giữ
-        // nguyên vòng lặp tự chạy từng file). Nếu đã có một file đang
-        // chờ bấm nút thì file mới giao ngay như cũ, để không file nào
-        // bị mất lặng khi hai lần xuất chạy chồng nhau.
+        // bài, file ZIP). stage falsy: giao ngay như cũ. Nếu đã có một
+        // file đang chờ bấm nút thì file mới giao ngay như cũ, để không
+        // file nào bị mất lặng khi hai lần xuất chạy chồng nhau.
         if (stage && isCoarseShare()) {
           try {
             var probe = new File([blob], filename, { type: blob.type });
@@ -2954,25 +2953,197 @@
         });
       });
 
+      // ZIP kiểu "stored" (không nén) viết tay, không thêm thư viện
+      // (V15 phần tiếp, Vòng 25): gom các bài đã mã hoá thành 1 file
+      // ZIP để iPhone chỉ nhận một file duy nhất rồi đi qua nút
+      // Lưu/Chia sẻ. Mỗi mục gồm local header + dữ liệu gốc (không
+      // nén, method 0), rồi central directory + EOCD. Tên file mã UTF-8
+      // (cờ 0x0800) nên tiếng Việt đúng. CRC32 tính trên dữ liệu từng
+      // mục trước khi ghép. Dữ liệu các mục được giữ nguyên dạng
+      // Uint8Array và đưa thẳng vào Blob — Blob chỉ tham chiếu các
+      // buffer đó, không sao chép thêm một bản ZIP trong RAM.
+      // ZIP thường, không ZIP64: tối đa 4 GB tổng và 65535 mục. Ngưỡng
+      // chặn 150 MB (xem ZIP_SIZE_LIMIT) còn xa 4 GB, và playlist thực
+      // tế chỉ vài chục bài nên không chạm tới giới hạn nào.
+      var CRC_TABLE = null;
+      function crc32Bytes(u8) {
+        if (!CRC_TABLE) {
+          CRC_TABLE = new Uint32Array(256);
+          for (var n = 0; n < 256; n++) {
+            var c = n;
+            for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+            CRC_TABLE[n] = c >>> 0;
+          }
+        }
+        var crc = 0xFFFFFFFF;
+        for (var i = 0; i < u8.length; i++) crc = CRC_TABLE[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+        return (crc ^ 0xFFFFFFFF) >>> 0;
+      }
+      function dosDateTime(d) {
+        var year = Math.max(1980, d.getFullYear());
+        return {
+          time: ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF,
+          date: (((year - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF
+        };
+      }
+      // entries: [{name, data: Uint8Array}]. Ghép từng mục một, nhường
+      // luồng giữa các mục (setTimeout) để file nhiều bài không khoá
+      // giao diện. Trả Promise<Blob application/zip>.
+      function zipStored(entries, onProgress) {
+        return new Promise(function (resolve) {
+          var parts = [];
+          var central = [];
+          var offset = 0;
+          var idx = 0;
+          var dost = dosDateTime(new Date());
+          function step() {
+            if (idx >= entries.length) {
+              var cdStart = offset, cdSize = 0;
+              central.forEach(function (c) { parts.push(c); cdSize += c.length; });
+              var eocd = new DataView(new ArrayBuffer(22));
+              eocd.setUint32(0, 0x06054b50, true);
+              eocd.setUint16(4, 0, true);
+              eocd.setUint16(6, 0, true);
+              eocd.setUint16(8, entries.length, true);
+              eocd.setUint16(10, entries.length, true);
+              eocd.setUint32(12, cdSize, true);
+              eocd.setUint32(16, cdStart, true);
+              eocd.setUint16(20, 0, true);
+              parts.push(new Uint8Array(eocd.buffer));
+              if (onProgress) onProgress(1);
+              resolve(new Blob(parts, { type: 'application/zip' }));
+              return;
+            }
+            var e = entries[idx];
+            var nameBytes = new TextEncoder().encode(e.name);
+            var crc = crc32Bytes(e.data);
+            var size = e.data.length;
+            var lh = new DataView(new ArrayBuffer(30));
+            lh.setUint32(0, 0x04034b50, true);
+            lh.setUint16(4, 20, true);
+            lh.setUint16(6, 0x0800, true);
+            lh.setUint16(8, 0, true);
+            lh.setUint16(10, dost.time, true);
+            lh.setUint16(12, dost.date, true);
+            lh.setUint32(14, crc, true);
+            lh.setUint32(18, size, true);
+            lh.setUint32(22, size, true);
+            lh.setUint16(26, nameBytes.length, true);
+            lh.setUint16(28, 0, true);
+            parts.push(new Uint8Array(lh.buffer), nameBytes, e.data);
+            var cd = new DataView(new ArrayBuffer(46));
+            cd.setUint32(0, 0x02014b50, true);
+            cd.setUint16(4, 20, true);
+            cd.setUint16(6, 20, true);
+            cd.setUint16(8, 0x0800, true);
+            cd.setUint16(10, 0, true);
+            cd.setUint16(12, dost.time, true);
+            cd.setUint16(14, dost.date, true);
+            cd.setUint32(16, crc, true);
+            cd.setUint32(20, size, true);
+            cd.setUint32(24, size, true);
+            cd.setUint16(28, nameBytes.length, true);
+            cd.setUint16(30, 0, true);
+            cd.setUint16(32, 0, true);
+            cd.setUint16(34, 0, true);
+            cd.setUint16(36, 0, true);
+            cd.setUint32(38, 0, true);
+            cd.setUint32(42, offset, true);
+            var cdRec = new Uint8Array(46 + nameBytes.length);
+            cdRec.set(new Uint8Array(cd.buffer), 0);
+            cdRec.set(nameBytes, 46);
+            central.push(cdRec);
+            offset += 30 + nameBytes.length + size;
+            idx++;
+            if (onProgress) onProgress(idx / entries.length);
+            setTimeout(step, 0);
+          }
+          step();
+        });
+      }
+
+      // Giới hạn kích thước ZIP ước tính (Vòng 25 sửa): Safari iPhone
+      // chết tab khi một trang giữ quá nhiều RAM (ngưỡng thực tế khoảng
+      // 1 GB/tab trên máy mới, thấp hơn trên iPhone 11), mà trang đã giữ
+      // sẵn toàn bộ file gốc đã giải mã (PCM) trong RAM. Ngưỡng 150 MB
+      // để lại dư địa cho PCM gốc + bản mã hoá từng đoạn + bản ZIP.
+      // MP3 gần như không chạm tới (60 phút 320k cũng chỉ ~144 MB);
+      // WAV 60 phút ~635 MB thì chắc chắn vượt. Vượt ngưỡng thì CHẶN
+      // trước khi mã hoá (không cảnh báo rồi chạy tiếp, vì chạy tiếp
+      // gần như chắc chắn chết tab giữa chừng và mất hết).
+      var ZIP_SIZE_LIMIT = 150 * 1000 * 1000;
+      function fmtSize(bytes) {
+        if (bytes >= 1000 * 1000) return (bytes / (1000 * 1000)).toFixed(0) + ' MB';
+        if (bytes >= 1000) return (bytes / 1000).toFixed(0) + ' KB';
+        return bytes + ' B';
+      }
+      // Ước tính tổng dung lượng ZIP trước khi mã hoá: MP3 = tổng thời
+      // lượng x bitrate; WAV = tổng thời lượng x sampleRate x kênh x 2
+      // byte + 44 byte header mỗi file.
+      function estimateZipBytes(list, es) {
+        var totalSec = 0;
+        list.forEach(function (t) { totalSec += Math.max(0, t.end - t.start); });
+        if (es.ext === 'wav') {
+          return Math.ceil(totalSec * audioBuffer.sampleRate * audioBuffer.numberOfChannels * 2) + 44 * list.length;
+        }
+        return Math.ceil(totalSec * es.bitrate * 1000 / 8);
+      }
+
       $('btnExportEach').addEventListener('click', function () {
         var list = orderedTracks();
         if (!list.length) return;
         var es = exportSettings();
+        var estBytes = estimateZipBytes(list, es);
+        if (estBytes > ZIP_SIZE_LIMIT) {
+          var hint = es.ext === 'wav'
+            ? 'Anh chọn định dạng MP3 rồi bấm lại, hoặc xuất riêng từng bài bằng nút Xuất ở mỗi bài.'
+            : 'Anh chọn bitrate thấp hơn (128 kbps) hoặc tách playlist thành từng phần nhỏ rồi bấm lại.';
+          setStatus($('exportStatus'), 'Không gói được ZIP: ước tính ' + fmtSize(estBytes) + ' vượt giới hạn ' + fmtSize(ZIP_SIZE_LIMIT) + ' — Safari iPhone dễ chết tab khi giữ file lớn trong RAM. ' + hint, 'error');
+          return;
+        }
         stopPlayback();
         hideSaveShare();
         setExportBusy(true);
         $('exportProgress').value = 0;
-        setStatus($('exportStatus'), 'Đang xuất ' + list.length + ' file riêng… Trên điện thoại, trang sẽ mở bảng Chia sẻ cho từng bài.', 'info');
+        setStatus($('exportStatus'), 'Đang gói ' + list.length + ' bài thành 1 file ZIP…', 'info');
+        var entries = [];
+        var usedNames = {};
+        // Tên trong ZIP đã có tiền tố số thứ tự (01-, 02-, …) nên gần
+        // như không trùng; vẫn chặn trùng chắc chắn: tên trùng thì thêm
+        // " (2)", " (3)" trước đuôi file.
+        function uniqueZipName(base) {
+          if (!usedNames[base]) { usedNames[base] = 1; return base; }
+          var n = ++usedNames[base];
+          var dot = base.lastIndexOf('.');
+          return dot < 0 ? base + ' (' + n + ')' : base.slice(0, dot) + ' (' + n + ')' + base.slice(dot);
+        }
         var i = 0;
         function next() {
           if (i >= list.length) {
-            setExportBusy(false);
-            setStatus($('exportStatus'), 'Đã xuất xong ' + list.length + ' bài riêng.', 'ok');
+            setStatus($('exportStatus'), 'Đang gói file ZIP…', 'info');
+            zipStored(entries, function (p) {
+              $('exportProgress').value = Math.round(90 + 10 * p);
+            }).then(function (zipBlob) {
+              setExportBusy(false);
+              var zipName = safeFileName($('expName').value) + '.zip';
+              deliver(zipBlob, zipName, true);
+              if (pendingDelivery) {
+                setStatus($('exportStatus'), 'Đã gói xong ' + entries.length + ' bài vào file “' + zipName + '” — bấm nút “Lưu / Chia sẻ” để lưu file.', 'info');
+              } else {
+                setStatus($('exportStatus'), 'Đã xuất xong ' + entries.length + ' bài trong file “' + zipName + '”.', 'ok');
+              }
+              entries = [];
+            }).catch(function () {
+              // Gói ZIP lỗi giữa chừng (thường do hết RAM): dừng hẳn,
+              // mở khóa nút, không giao file ZIP thiếu bài.
+              setExportBusy(false);
+              setStatus($('exportStatus'), 'Gói ZIP lỗi giữa chừng — có thể do hết RAM. Anh thử chọn MP3 128 kbps rồi bấm lại.', 'error');
+            });
             return;
           }
           var t = list[i], base = i;
           encodeBuffer(sliceBuffer(t), es, function (p) {
-            $('exportProgress').value = Math.round(((base + p) / list.length) * 100);
+            $('exportProgress').value = Math.round(((base + p) / list.length) * 90);
           }).then(function (blob) {
             if (!blob) {
               setExportBusy(false);
@@ -2980,9 +3151,25 @@
               return;
             }
             var prefix = (i + 1 < 10 ? '0' : '') + (i + 1) + '-';
-            deliver(blob, prefix + safeFileName(t.name) + '.' + es.ext);
-            i++;
-            setTimeout(next, 700);
+            var fname = uniqueZipName(prefix + safeFileName(t.name) + '.' + es.ext);
+            return blob.arrayBuffer().then(function (ab) {
+              entries.push({ name: fname, data: new Uint8Array(ab) });
+              // Thả Blob mã hoá gốc ngay sau khi đã lấy xong dữ liệu:
+              // mỗi bài chỉ giữ đúng 1 bản (Uint8Array trong entries),
+              // không giữ cả Blob lẫn Uint8Array cùng lúc.
+              blob = null;
+              i++;
+              setTimeout(next, 0);
+            }, function () {
+              // Lấy dữ liệu bài lỗi thất bại (thường do hết RAM): dừng
+              // hẳn, mở khóa nút, báo rõ bài nào để Anh xuất lại riêng.
+              setExportBusy(false);
+              setStatus($('exportStatus'), 'Không gói được bài “' + t.name + '” (bài ' + (i + 1) + '/' + list.length + ') — có thể do hết RAM. Anh thử chọn MP3 128 kbps rồi bấm lại, hoặc xuất riêng bài đó.', 'error');
+            });
+          }).catch(function () {
+            // Mã hoá bài lỗi giữa chừng: dừng hẳn, mở khóa nút.
+            setExportBusy(false);
+            setStatus($('exportStatus'), 'Mã hoá bài “' + t.name + '” (bài ' + (i + 1) + '/' + list.length + ') lỗi giữa chừng. Anh thử tải lại trang rồi bấm lại.', 'error');
           });
         }
         next();
