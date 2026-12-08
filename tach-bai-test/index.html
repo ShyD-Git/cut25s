@@ -430,6 +430,10 @@
       .track .meta .range { color: var(--ink); font-weight: 500; }
       .track .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
       .mini-btn.cut-listen { min-height: 44px; }
+      .mini-btn.cut-nudge { min-height: 44px; }
+      .fine-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 4px; }
+      .fine-row .fine-label { font-weight: 600; }
+      .fine-row .hint { color: var(--ink-faint); font-size: 13px; }
       .cut-listen.playing { background: var(--accent); border-color: var(--accent); color: #fff; }
       .cut-progress { display: none; margin-top: 8px; }
       .cut-progress.on { display: block; }
@@ -701,6 +705,12 @@
               <button class="btn" id="btnImportClose" type="button">Đóng</button>
             </div>
           </div>
+          <div class="fine-row" id="fineRow">
+            <span class="fine-label">Bước chỉnh tinh điểm cắt:</span>
+            <button class="mini-btn fine-step active" type="button" data-step="0.5">0,5s</button>
+            <button class="mini-btn fine-step" type="button" data-step="0.05">0,05s</button>
+            <span class="hint">Bấm -/+ ở mỗi thẻ bài để dời điểm cắt theo bước này.</span>
+          </div>
           <div class="track-list" id="trackList"></div>
           <div class="empty-state hidden" id="emptyState">Chưa có bài nào. Bấm “Dò lại điểm cắt” hoặc đặt con trỏ rồi bấm “Cắt tại con trỏ”.</div>
           <div class="removed-box hidden" id="removedBox">
@@ -763,8 +773,8 @@
       </div>
 
       <footer class="page-foot">
-        Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất rồi nghe lại.
-        <p class="upd">Mã cập nhật: TBP-V13.7 · 08/12/2026</p>
+        Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất, hoặc bấm nút -/+ ở thẻ bài để dời điểm cắt từng bước 0,5s/0,05s, rồi nghe lại.
+        <p class="upd">Mã cập nhật: TBP-V13.8 · 08/12/2026</p>
       </footer>
     </div>
 
@@ -1983,6 +1993,10 @@
         beginPlay({ mode: 'track', sources: [src], startedAt: ctx.currentTime, offset: startAt, until: track.end, trackId: track.id, rate: playRate, dead: false });
       }
 
+      /* Chỉnh tinh điểm cắt (V13.8, Vòng 17): bước nudge mỗi lần bấm, 0,5s hoặc 0,05s. */
+      var fineStep = 0.5;
+      function fmtStep() { return fineStep === 0.5 ? '0,5s' : '0,05s'; }
+
       /* Nghe quanh điểm cắt (V16, Vòng 16): phát 3s trước + 3s sau điểm cắt,
          một mạch. Chặn theo đầu/cuối file và theo đầu/cuối hai bài kề điểm
          cắt (bài kề ngắn hơn 3s thì chỉ nghe đến hết bài đó). Chỉ đọc: không
@@ -2066,6 +2080,31 @@
       $('btnPlayAll').addEventListener('click', function () { if (audioBuffer) startFilePlayback(0); });
       $('btnPlayCursor').addEventListener('click', function () { if (audioBuffer) startFilePlayback(cursorTime); });
       $('btnStop').addEventListener('click', stopPlayback);
+      /* Chỉnh tinh điểm cắt: dời điểm cắt sau thẻ idx theo bước fineStep.
+         Chặn như kéo vạch cắt: không ngắn hơn 0,3s mỗi bên. Đẩy undo trước
+         khi đổi; dừng phát hiện tại (cửa sổ nghe cũ không còn đúng vị trí). */
+      function nudgeCut(idx, dir) {
+        if (!audioBuffer) return;
+        var cur = tracks[idx + 1], prev = tracks[idx], next = tracks[idx + 2];
+        if (!cur || cur.removed || !prev || prev.removed) return;
+        var lo = prev.start + 0.3, hi = (next && !next.removed ? next.start : duration) - 0.3;
+        var nt = clamp(cur.start + dir * fineStep, lo, hi);
+        if (nt === cur.start) return;
+        pushUndo();
+        cur.start = nt; prev.end = nt;
+        cursorTime = nt; syncCursorInput();
+        stopPlayback();
+        renderList(); updateSummary(); drawWave();
+      }
+      var fineStepBtns = document.querySelectorAll('#fineRow .fine-step');
+      for (var fs = 0; fs < fineStepBtns.length; fs++) {
+        fineStepBtns[fs].addEventListener('click', function () {
+          fineStep = parseFloat(this.getAttribute('data-step'));
+          for (var fj = 0; fj < fineStepBtns.length; fj++) fineStepBtns[fj].classList.toggle('active', fineStepBtns[fj] === this);
+          renderList();
+        });
+      }
+
       $('btnPlayOrder').addEventListener('click', function () {
         if (!orderedTracks().length) return;
         if (play && play.mode === 'sequence') stopPlayback(); else startSequencePlayback();
@@ -2192,6 +2231,7 @@
                 '<button class="mini-btn js-down1" type="button">Tải bài này</button>' +
                 (naturalIdx < tracks.length - 1 && !tracks[naturalIdx + 1].removed ? '<button class="mini-btn js-merge" type="button">Gộp với bài sau</button>' : '') +
                 (hasCut ? '<button class="mini-btn cut-listen js-cutlisten" type="button" data-cut="' + t.end + '">Nghe quanh điểm cắt</button>' : '') +
+                (hasCut ? '<button class="mini-btn cut-nudge js-nudge" type="button" data-dir="-1">-' + fmtStep() + '</button><button class="mini-btn cut-nudge js-nudge" type="button" data-dir="1">+' + fmtStep() + '</button>' : '') +
                 '<button class="mini-btn danger js-remove" type="button">Loại bỏ</button>' +
               '</div>' +
               (hasCut ? '<div class="cut-progress" data-cut="' + t.end + '"><div class="bar"><div class="fill"></div><div class="mark"></div></div><div class="lbl"></div></div>' : '') +
@@ -2215,6 +2255,14 @@
             var nx = tracks[naturalIdx + 1];
             startCutListen(t.end, t, nx && !nx.removed ? nx : null);
           });
+          var nb = card.querySelectorAll('.js-nudge');
+          for (var ni = 0; ni < nb.length; ni++) {
+            (function (btn) {
+              btn.addEventListener('click', function () {
+                nudgeCut(naturalIdx, parseInt(btn.getAttribute('data-dir'), 10));
+              });
+            })(nb[ni]);
+          }
           card.querySelector('.js-down1').addEventListener('click', function () { exportSingle(t); });
           var mg = card.querySelector('.js-merge');
           if (mg) mg.addEventListener('click', function () { stopPlayback(); mergeWithNext(t); });
