@@ -484,6 +484,7 @@
       }
       .field select:focus, .field input[type="text"]:focus { border-color: var(--accent); outline: none; }
       .export-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+      #btnSaveShare { min-height: 44px; }
       .export-summary { margin-top: 10px; font-size: 14px; color: var(--ink-soft); }
 
       .status {
@@ -750,6 +751,7 @@
           <div class="export-actions">
             <button class="btn primary" id="btnExportAll" type="button">Xuất 1 file theo thứ tự mới</button>
             <button class="btn" id="btnExportEach" type="button">Tải riêng từng bài</button>
+            <button class="btn primary" id="btnSaveShare" type="button" style="display:none">Lưu / Chia sẻ</button>
           </div>
           <p class="export-summary" id="exportSummary"></p>
           <progress id="exportProgress" max="100" value="0"></progress>
@@ -774,7 +776,7 @@
 
       <footer class="page-foot">
         Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất, hoặc bấm nút -/+ ở thẻ bài để dời điểm cắt từng bước 0,5s/0,05s, rồi nghe lại.
-        <p class="upd">Mã cập nhật: TBP-V13.8 · 08/12/2026</p>
+        <p class="upd">Mã cập nhật: TBP-V13.9 · 08/12/2026</p>
       </footer>
     </div>
 
@@ -2821,9 +2823,34 @@
         return es.isMp3 ? encodeMp3(buf, es.bitrate, onProgress) : encodeWav(buf, onProgress);
       }
 
-      function deliver(blob, filename) {
-        var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-        if (coarse && navigator.canShare) {
+      // V15 (phần đầu, Vòng 23): navigator.share chỉ chạy được từ một
+      // thao tác của người dùng. Mã hoá xong thì thao tác bấm Xuất ban
+      // đầu đã hết hiệu lực từ lâu, nên gọi share ngay lúc đó sẽ bị từ
+      // chối (iOS Safari) rồi rơi về tải về. Vì vậy, trên điện thoại,
+      // file đã mã hoá xong được giữ lại (pendingDelivery) và trang hiện
+      // nút "Lưu / Chia sẻ" riêng; Anh bấm lại thì share mới chạy từ
+      // thao tác mới đó. Trên máy tính (không phải cảm ứng) vẫn tải về
+      // ngay như cũ, vì tải về không cần thao tác.
+      var pendingDelivery = null; // {blob, filename} đang chờ bấm Lưu/Chia sẻ
+      function isCoarseShare() {
+        return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches
+          && navigator.canShare);
+      }
+      function showSaveShare(filename) {
+        var b = $('btnSaveShare');
+        var short = filename.length > 28 ? filename.slice(0, 25) + '…' : filename;
+        b.textContent = 'Lưu / Chia sẻ: ' + short;
+        b.style.display = '';
+      }
+      function hideSaveShare() {
+        pendingDelivery = null;
+        $('btnSaveShare').style.display = 'none';
+      }
+      function deliverNow(blob, filename) {
+        // Gọi từ thao tác bấm nút Lưu/Chia sẻ (hoặc từ đường tải ngay):
+        // share từ thao tác mới nên iOS chấp nhận; nếu share bị từ chối
+        // (vd Anh bấm Huỷ) thì rơi về tải về như cũ.
+        if (isCoarseShare()) {
           try {
             var file = new File([blob], filename, { type: blob.type });
             if (navigator.canShare({ files: [file] })) {
@@ -2834,6 +2861,32 @@
         }
         downloadBlob(blob, filename);
       }
+      function deliver(blob, filename, stage) {
+        // stage = true: giữ file lại và hiện nút (Xuất 1 file, xuất 1
+        // bài). stage falsy: giao ngay như cũ (Tải riêng từng bài giữ
+        // nguyên vòng lặp tự chạy từng file). Nếu đã có một file đang
+        // chờ bấm nút thì file mới giao ngay như cũ, để không file nào
+        // bị mất lặng khi hai lần xuất chạy chồng nhau.
+        if (stage && isCoarseShare()) {
+          try {
+            var probe = new File([blob], filename, { type: blob.type });
+            if (navigator.canShare({ files: [probe] })) {
+              if (pendingDelivery) { deliverNow(blob, filename); return; }
+              pendingDelivery = { blob: blob, filename: filename };
+              showSaveShare(filename);
+              return;
+            }
+          } catch (e) {}
+        }
+        deliverNow(blob, filename);
+      }
+      $('btnSaveShare').addEventListener('click', function () {
+        if (!pendingDelivery) return;
+        var p = pendingDelivery;
+        hideSaveShare();
+        deliverNow(p.blob, p.filename);
+        setStatus($('exportStatus'), 'Đã xuất file “' + p.filename + '”.', 'ok');
+      });
       function downloadBlob(blob, filename) {
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
@@ -2853,6 +2906,7 @@
 
       function exportSingle(track) {
         var es = exportSettings();
+        hideSaveShare();
         setStatus($('exportStatus'), 'Đang xuất bài “' + track.name + '”…', 'info');
         var buf = sliceBuffer(track);
         encodeBuffer(buf, es).then(function (blob) {
@@ -2860,8 +2914,13 @@
             setStatus($('exportStatus'), 'Bộ mã hoá MP3 chưa tải được — Anh thử tải lại trang, hoặc chọn định dạng WAV rồi xuất lại.', 'error');
             return;
           }
-          deliver(blob, safeFileName(track.name) + '.' + es.ext);
-          setStatus($('exportStatus'), 'Đã xuất bài “' + track.name + '”.', 'ok');
+          var fname = safeFileName(track.name) + '.' + es.ext;
+          deliver(blob, fname, true);
+          if (pendingDelivery) {
+            setStatus($('exportStatus'), 'Đã mã hoá xong bài “' + track.name + '” — bấm nút “Lưu / Chia sẻ” để lưu file.', 'info');
+          } else {
+            setStatus($('exportStatus'), 'Đã xuất bài “' + track.name + '”.', 'ok');
+          }
         });
       }
 
@@ -2870,6 +2929,7 @@
         if (!list.length) return;
         var es = exportSettings();
         stopPlayback();
+        hideSaveShare();
         setExportBusy(true);
         clearStatus($('exportStatus'));
         renderMergedBuffer(list, es.gap, function (rendered) {
@@ -2884,8 +2944,12 @@
               return;
             }
             var name = safeFileName($('expName').value) + '.' + es.ext;
-            deliver(blob, name);
-            setStatus($('exportStatus'), 'Đã xuất file “' + name + '” gồm ' + list.length + ' bài theo thứ tự mới.', 'ok');
+            deliver(blob, name, true);
+            if (pendingDelivery) {
+              setStatus($('exportStatus'), 'Đã mã hoá xong file “' + name + '” gồm ' + list.length + ' bài — bấm nút “Lưu / Chia sẻ” để lưu file.', 'info');
+            } else {
+              setStatus($('exportStatus'), 'Đã xuất file “' + name + '” gồm ' + list.length + ' bài theo thứ tự mới.', 'ok');
+            }
           });
         });
       });
@@ -2895,6 +2959,7 @@
         if (!list.length) return;
         var es = exportSettings();
         stopPlayback();
+        hideSaveShare();
         setExportBusy(true);
         $('exportProgress').value = 0;
         setStatus($('exportStatus'), 'Đang xuất ' + list.length + ' file riêng… Trên điện thoại, trang sẽ mở bảng Chia sẻ cho từng bài.', 'info');
