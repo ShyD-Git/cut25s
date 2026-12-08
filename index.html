@@ -437,7 +437,7 @@ a.vibe-item:active{background:var(--surface-2)}
   </div>
   <p class="note">File dài thì lần cắt đầu lâu hơn vài giây. Đoạn MP3 đã cắt đúng độ dài từng đoạn nên ghép vào CapCut không còn dư đuôi.</p>
   <footer class="foot">
-    <p class="upd">Mã cập nhật: CN25S-V25.2 · 07/12/2026</p>
+    <p class="upd">Mã cập nhật: CN25S-V25.3 · 08/12/2026</p>
   </footer>
 </div>
 
@@ -609,6 +609,24 @@ try{
       list.push({index:sIdx, start:sStart, end:sEnd, duration:sDur});
       if(sEnd >= duration - 0.001) break;
       sIdx++;
+    }
+    // Vòng 19: đoạn cuối dưới 0,2s thì gộp vào đoạn trước, không rơi mất
+    // phần cuối. Hai trường hợp: (1) vòng lặp đã tạo đoạn cuối quá ngắn
+    // (vd 75,04s -> đoạn cuối 0,01s, xuất ra MP3 gần rỗng); (2) vòng lặp
+    // dừng trước khi tạo đoạn cuối vì sStart chạm ngưỡng (vd 100,04s ->
+    // rơi mất 0,01s cuối). Cả hai đều sửa ở đây, sau vòng lặp.
+    if(list.length){
+      var last = list[list.length - 1];
+      if(last.end < duration - 0.001){
+        last.end = duration;
+        last.duration = Math.round((last.end - last.start) * 100) / 100;
+      }
+      if(last.duration < 0.2 && list.length > 1){
+        var prev = list[list.length - 2];
+        prev.end = duration;
+        prev.duration = Math.round((prev.end - prev.start) * 100) / 100;
+        list.pop();
+      }
     }
     return list;
   }
