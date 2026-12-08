@@ -776,7 +776,7 @@
 
       <footer class="page-foot">
         Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất, hoặc bấm nút -/+ ở thẻ bài để dời điểm cắt từng bước 0,5s/0,05s, rồi nghe lại.
-        <p class="upd">Mã cập nhật: TBP-V13.10 · 08/12/2026</p>
+        <p class="upd">Mã cập nhật: TBP-V13.11 · 08/12/2026</p>
       </footer>
     </div>
 
@@ -2962,6 +2962,9 @@
       // mục trước khi ghép. Dữ liệu các mục được giữ nguyên dạng
       // Uint8Array và đưa thẳng vào Blob — Blob chỉ tham chiếu các
       // buffer đó, không sao chép thêm một bản ZIP trong RAM.
+      // ZIP thường, không ZIP64: tối đa 4 GB tổng và 65535 mục. Ngưỡng
+      // chặn 150 MB (xem ZIP_SIZE_LIMIT) còn xa 4 GB, và playlist thực
+      // tế chỉ vài chục bài nên không chạm tới giới hạn nào.
       var CRC_TABLE = null;
       function crc32Bytes(u8) {
         if (!CRC_TABLE) {
@@ -3059,10 +3062,45 @@
         });
       }
 
+      // Giới hạn kích thước ZIP ước tính (Vòng 25 sửa): Safari iPhone
+      // chết tab khi một trang giữ quá nhiều RAM (ngưỡng thực tế khoảng
+      // 1 GB/tab trên máy mới, thấp hơn trên iPhone 11), mà trang đã giữ
+      // sẵn toàn bộ file gốc đã giải mã (PCM) trong RAM. Ngưỡng 150 MB
+      // để lại dư địa cho PCM gốc + bản mã hoá từng đoạn + bản ZIP.
+      // MP3 gần như không chạm tới (60 phút 320k cũng chỉ ~144 MB);
+      // WAV 60 phút ~635 MB thì chắc chắn vượt. Vượt ngưỡng thì CHẶN
+      // trước khi mã hoá (không cảnh báo rồi chạy tiếp, vì chạy tiếp
+      // gần như chắc chắn chết tab giữa chừng và mất hết).
+      var ZIP_SIZE_LIMIT = 150 * 1000 * 1000;
+      function fmtSize(bytes) {
+        if (bytes >= 1000 * 1000) return (bytes / (1000 * 1000)).toFixed(0) + ' MB';
+        if (bytes >= 1000) return (bytes / 1000).toFixed(0) + ' KB';
+        return bytes + ' B';
+      }
+      // Ước tính tổng dung lượng ZIP trước khi mã hoá: MP3 = tổng thời
+      // lượng x bitrate; WAV = tổng thời lượng x sampleRate x kênh x 2
+      // byte + 44 byte header mỗi file.
+      function estimateZipBytes(list, es) {
+        var totalSec = 0;
+        list.forEach(function (t) { totalSec += Math.max(0, t.end - t.start); });
+        if (es.ext === 'wav') {
+          return Math.ceil(totalSec * audioBuffer.sampleRate * audioBuffer.numberOfChannels * 2) + 44 * list.length;
+        }
+        return Math.ceil(totalSec * es.bitrate * 1000 / 8);
+      }
+
       $('btnExportEach').addEventListener('click', function () {
         var list = orderedTracks();
         if (!list.length) return;
         var es = exportSettings();
+        var estBytes = estimateZipBytes(list, es);
+        if (estBytes > ZIP_SIZE_LIMIT) {
+          var hint = es.ext === 'wav'
+            ? 'Anh chọn định dạng MP3 rồi bấm lại, hoặc xuất riêng từng bài bằng nút Xuất ở mỗi bài.'
+            : 'Anh chọn bitrate thấp hơn (128 kbps) hoặc tách playlist thành từng phần nhỏ rồi bấm lại.';
+          setStatus($('exportStatus'), 'Không gói được ZIP: ước tính ' + fmtSize(estBytes) + ' vượt giới hạn ' + fmtSize(ZIP_SIZE_LIMIT) + ' — Safari iPhone dễ chết tab khi giữ file lớn trong RAM. ' + hint, 'error');
+          return;
+        }
         stopPlayback();
         hideSaveShare();
         setExportBusy(true);
@@ -3095,6 +3133,11 @@
                 setStatus($('exportStatus'), 'Đã xuất xong ' + entries.length + ' bài trong file “' + zipName + '”.', 'ok');
               }
               entries = [];
+            }).catch(function () {
+              // Gói ZIP lỗi giữa chừng (thường do hết RAM): dừng hẳn,
+              // mở khóa nút, không giao file ZIP thiếu bài.
+              setExportBusy(false);
+              setStatus($('exportStatus'), 'Gói ZIP lỗi giữa chừng — có thể do hết RAM. Anh thử chọn MP3 128 kbps rồi bấm lại.', 'error');
             });
             return;
           }
@@ -3109,11 +3152,24 @@
             }
             var prefix = (i + 1 < 10 ? '0' : '') + (i + 1) + '-';
             var fname = uniqueZipName(prefix + safeFileName(t.name) + '.' + es.ext);
-            blob.arrayBuffer().then(function (ab) {
+            return blob.arrayBuffer().then(function (ab) {
               entries.push({ name: fname, data: new Uint8Array(ab) });
+              // Thả Blob mã hoá gốc ngay sau khi đã lấy xong dữ liệu:
+              // mỗi bài chỉ giữ đúng 1 bản (Uint8Array trong entries),
+              // không giữ cả Blob lẫn Uint8Array cùng lúc.
+              blob = null;
               i++;
               setTimeout(next, 0);
+            }, function () {
+              // Lấy dữ liệu bài lỗi thất bại (thường do hết RAM): dừng
+              // hẳn, mở khóa nút, báo rõ bài nào để Anh xuất lại riêng.
+              setExportBusy(false);
+              setStatus($('exportStatus'), 'Không gói được bài “' + t.name + '” (bài ' + (i + 1) + '/' + list.length + ') — có thể do hết RAM. Anh thử chọn MP3 128 kbps rồi bấm lại, hoặc xuất riêng bài đó.', 'error');
             });
+          }).catch(function () {
+            // Mã hoá bài lỗi giữa chừng: dừng hẳn, mở khóa nút.
+            setExportBusy(false);
+            setStatus($('exportStatus'), 'Mã hoá bài “' + t.name + '” (bài ' + (i + 1) + '/' + list.length + ') lỗi giữa chừng. Anh thử tải lại trang rồi bấm lại.', 'error');
           });
         }
         next();
