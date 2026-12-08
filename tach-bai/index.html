@@ -428,7 +428,21 @@
       .track input.name:focus { border-color: var(--accent); outline: none; }
       .track .meta { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 6px; font-size: 13.5px; color: var(--ink-soft); }
       .track .meta .range { color: var(--ink); font-weight: 500; }
-      .track .actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+      .track .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+      .mini-btn.cut-listen { min-height: 44px; }
+      .mini-btn.cut-nudge { min-height: 44px; }
+      .fine-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 4px; }
+      .fine-row .fine-label { font-weight: 600; }
+      .fine-row .hint { color: var(--ink-faint); font-size: 13px; }
+      .cut-listen.playing { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .cut-progress { display: none; margin-top: 8px; }
+      .cut-progress.on { display: block; }
+      .cut-progress .bar { position: relative; height: 12px; border-radius: 999px; background: var(--bg-raise); border: 1px solid var(--line); overflow: hidden; }
+      .cut-progress .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: var(--accent); }
+      .cut-progress .mark { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: #e5484d; }
+      .cut-progress .lbl { font-size: 12.5px; color: var(--ink-soft); margin-top: 5px; }
+      .track.short-seg { border-color: #d97706; }
+      .track.short-seg .short-tag { color: #b45309; font-weight: 700; }
       .track .move-col { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
       .mini-btn {
         appearance: none;
@@ -474,15 +488,16 @@
 
       .status {
         margin-top: 14px;
-        font-size: 14.5px;
+        font-size: 16px;
+        font-weight: 600;
         border-radius: 10px;
-        padding: 10px 14px;
+        padding: 12px 14px;
         display: none;
       }
       .status.show { display: block; }
       .status.info { background: var(--accent-soft); color: var(--ink); }
       .status.error { background: rgba(194, 59, 46, 0.12); color: var(--danger); }
-      .status.ok { background: var(--accent-alt-soft); color: var(--ink); }
+      .status.ok { background: var(--accent-alt-soft); color: var(--ink); border-left: 5px solid var(--accent); }
       progress { width: 100%; height: 10px; margin-top: 12px; accent-color: var(--accent); display: none; }
       progress.show { display: block; }
 
@@ -530,6 +545,8 @@
         </div>
       </header>
 
+      <div class="status" id="loadStatus" role="status"></div>
+
       <!-- ======= Nạp file ======= -->
       <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Chọn file nhạc dài">
         <span class="dz-tile">
@@ -547,8 +564,6 @@
       <div class="note-box">
         <strong>Cách trang nhận diện từng bài:</strong> 1) dò khoảng lặng / hụt âm giữa các bài, và 2) <strong>dò đổi nhạc</strong> — so sánh màu âm, tông và nhịp của đoạn trước và sau, chỗ nào âm thanh đổi đột ngột thì nghi là chuyển bài, kể cả khi nối sát hoặc crossfade không có khoảng lặng. Trang <strong>không</strong> nhận diện được tên bài kiểu Shazam và không nhận diện lời. Điểm cắt dò đổi nhạc vẫn là gần đúng (sai số vài giây) — trang tự rà lại tới chỗ tiếng nhỏ nhất gần đó, Anh nghe thử và kéo vạch cắt nếu cần. Tên bài Anh tự đặt lại trong danh sách.
       </div>
-
-      <div class="status" id="loadStatus" role="status"></div>
 
       <!-- ======= Trình sửa ======= -->
       <section id="editor" class="hidden">
@@ -604,17 +619,17 @@
               · Đang phát: <b class="mono" id="clockPlay">—</b>
             </span>
           </div>
+          <div class="count-setting">
+            <label for="optCount">Số bài trong playlist (nếu Anh biết chắc)</label>
+            <input type="number" id="optCount" min="1" max="500" step="1" inputmode="numeric" placeholder="Để trống = tự dò" />
+            <div class="hint">Ví dụ playlist có 7 bài: nhập 7 là trang tự dò lại ngay (không cần bấm “Dò lại điểm cắt”) — trang chỉ giữ đúng 6 điểm cắt chắc nhất trong số các điểm nghi ngờ tìm được; nếu tìm chưa đủ 6 điểm, trang tự nới ngưỡng dò (lặng ngắn hơn, hụt âm nhẹ hơn cũng tính) tới khi đủ. Để trống thì dò tự do theo các ngưỡng bên dưới như trước.</div>
+          </div>
         </div>
 
         <!-- ======= Dò điểm cắt ======= -->
         <div class="panel">
           <h2>Dò điểm cắt giữa các bài</h2>
-          <p class="panel-sub">Nếu tách thiếu bài: hạ ngưỡng lặng xuống hoặc giảm độ dài khoảng lặng tối thiểu. Nếu 1 bài bị cắt vụn: làm ngược lại, rồi bấm Dò lại. Playlist nối sát không có khoảng lặng thì chọn <strong>Dò đổi nhạc</strong> hoặc <strong>Kết hợp</strong> ở mục Cách dò bên dưới. Biết chắc playlist có mấy bài thì nhập vào ô Số bài ngay dưới đây — trang sẽ cắt đúng số đó.</p>
-          <div class="count-setting">
-            <label for="optCount">Số bài trong playlist (nếu Anh biết chắc)</label>
-            <input type="number" id="optCount" min="1" max="500" step="1" inputmode="numeric" placeholder="Để trống = tự dò" />
-            <div class="hint">Ví dụ playlist có 7 bài: nhập 7 rồi bấm “Dò lại điểm cắt” — trang chỉ giữ đúng 6 điểm cắt chắc nhất trong số các điểm nghi ngờ tìm được; nếu tìm chưa đủ 6 điểm, trang tự nới ngưỡng dò (lặng ngắn hơn, hụt âm nhẹ hơn cũng tính) tới khi đủ. Để trống thì dò tự do theo các ngưỡng bên dưới như trước.</div>
-          </div>
+          <p class="panel-sub">Nếu tách thiếu bài: hạ ngưỡng lặng xuống hoặc giảm độ dài khoảng lặng tối thiểu. Nếu 1 bài bị cắt vụn: làm ngược lại, rồi bấm Dò lại. Playlist nối sát không có khoảng lặng thì chọn <strong>Dò đổi nhạc</strong> hoặc <strong>Kết hợp</strong> ở mục Cách dò bên dưới. Biết chắc playlist có mấy bài thì nhập vào ô Số bài ở phía trên, ngay dưới các nút phát — trang sẽ cắt đúng số đó.</p>
           <div class="settings-grid">
             <div class="setting">
               <label for="optThreshold">Ngưỡng lặng <output class="mono" id="outThreshold">−38 dB</output></label>
@@ -628,8 +643,8 @@
             </div>
             <div class="setting">
               <label for="optMinTrack">Bài ngắn nhất <output class="mono" id="outMinTrack">20 giây</output></label>
-              <input type="range" id="optMinTrack" min="5" max="90" step="1" value="20" />
-              <div class="hint">Đoạn nào ngắn hơn mức này sẽ tự gộp vào bài kề bên (tránh cắt vụn đoạn dạo đầu / kết thúc).</div>
+              <input type="range" id="optMinTrack" min="5" max="300" step="1" value="20" />
+              <div class="hint">Đoạn nào ngắn hơn mức này sẽ tự gộp vào bài kề bên (tránh cắt vụn đoạn dạo đầu / kết thúc). Nhạc 3–5 phút/bài thì để 120–180 giây.</div>
             </div>
           </div>
           <label class="dip-row" for="optDip">
@@ -647,13 +662,13 @@
             </div>
             <div class="change-settings is-off" id="changeSettings">
               <div class="setting">
-                <label for="optChangeSens">Độ nhạy đổi nhạc <output class="mono" id="outChangeSens">55</output></label>
-                <input type="range" id="optChangeSens" min="10" max="90" step="1" value="55" />
+                <label for="optChangeSens">Độ nhạy đổi nhạc <output class="mono" id="outChangeSens">30</output></label>
+                <input type="range" id="optChangeSens" min="10" max="90" step="1" value="30" />
                 <div class="hint">Càng cao càng bắt nhiều điểm đổi (dễ tách thiếu ít hơn nhưng dễ cắt vụn khi bài đổi đoạn). Thiếu bài thì tăng, cắt vụn thì giảm.</div>
               </div>
               <div class="setting">
-                <label for="optChangeWin">Cửa sổ so sánh <output class="mono" id="outChangeWin">4 giây</output></label>
-                <input type="range" id="optChangeWin" min="3" max="8" step="1" value="4" />
+                <label for="optChangeWin">Cửa sổ so sánh <output class="mono" id="outChangeWin">12 giây</output></label>
+                <input type="range" id="optChangeWin" min="3" max="15" step="1" value="12" />
                 <div class="hint">So sánh trung bình âm thanh của chừng này giây trước và sau mỗi vị trí. Bài chuyển nhanh / nối sát: để 3 giây. Bài dài, chuyển từ từ: để 5–8 giây.</div>
               </div>
             </div>
@@ -689,6 +704,12 @@
               <button class="btn primary" id="btnImportApply" type="button" disabled>Áp dụng</button>
               <button class="btn" id="btnImportClose" type="button">Đóng</button>
             </div>
+          </div>
+          <div class="fine-row" id="fineRow">
+            <span class="fine-label">Bước chỉnh tinh điểm cắt:</span>
+            <button class="mini-btn fine-step active" type="button" data-step="0.5">0,5s</button>
+            <button class="mini-btn fine-step" type="button" data-step="0.05">0,05s</button>
+            <span class="hint">Bấm -/+ ở mỗi thẻ bài để dời điểm cắt theo bước này.</span>
           </div>
           <div class="track-list" id="trackList"></div>
           <div class="empty-state hidden" id="emptyState">Chưa có bài nào. Bấm “Dò lại điểm cắt” hoặc đặt con trỏ rồi bấm “Cắt tại con trỏ”.</div>
@@ -752,8 +773,8 @@
       </div>
 
       <footer class="page-foot">
-        Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất rồi nghe lại.
-        <p class="upd">Mã cập nhật: TBP-V12 · 07/12/2026</p>
+        Mẹo: sau khi dò tự động, nghe thử từng bài bằng nút ▶ ở mỗi thẻ. Nếu đầu/cuối một bài bị lẫn sang bài kề bên, kéo vạch cắt trên sóng nhạc tới đúng chỗ lặng nhất, hoặc bấm nút -/+ ở thẻ bài để dời điểm cắt từng bước 0,5s/0,05s, rồi nghe lại.
+        <p class="upd">Mã cập nhật: TBP-V13.8 · 08/12/2026</p>
       </footer>
     </div>
 
@@ -770,7 +791,7 @@
       var rmsArr = null;            // RMS theo cửa sổ 0,05s
       var RMS_WIN = 0.05;
       var detectMode = 'silence';   // 'silence' | 'change' | 'both'
-      var changeCache = null;       // {sr, hopSec, feats:[Float32Array], times:[...]} — cache theo audioBuffer hiện tại
+      var changeCache = null;       // {hopSec, feats:[Float32Array x13 MFCC], nBlocks} — cache theo audioBuffer hiện tại
       var changeCacheBuf = null;    // audioBuffer mà changeCache thuộc về
       var detecting = false;        // đang phân tích đổi nhạc (tránh bấm dò chồng nhau)
       var tracks = [];              // [{id,start,end,name,removed}] — luôn xếp theo start
@@ -996,19 +1017,24 @@
               viewStart = 0;
               viewSpan = duration;
               computePeaksAndRms(buf);
-              detectTracks(true);
+              detectTracks(true).then(function () {
+                // Chi hien xac nhan khi file nay van la file dang mo va
+                // da do xong co bai (neu do loi thi giu nguyen bao loi).
+                if (audioBuffer !== buf || !tracks.length) return;
+                var msg = 'Đã nhập file “' + file.name + '” — dài ' + fmtDur(duration) + ', tách được ' + tracks.length + ' bài. Anh nghe thử từng bài để kiểm tra điểm cắt.';
+                if (buf.sampleRate < fullRate - 1) msg += ' File dài nên trang đã giải mã ở chế độ tiết kiệm RAM (tần số mẫu ' + buf.sampleRate + ' Hz) để tránh sập trang — dò bài, tách và xuất file vẫn bình thường, chỉ giảm nhẹ độ chi tiết âm thanh.';
+                setStatus($('loadStatus'), msg, 'ok');
+              });
               $('metaName').textContent = file.name;
               $('metaDuration').textContent = fmt(duration) + ' (' + fmtDur(duration) + ')';
               $('metaFormat').textContent = buf.sampleRate + ' Hz · ' + buf.numberOfChannels + ' kênh';
               $('editor').classList.remove('hidden');
               if ($('importBox')) { $('importBox').classList.add('hidden'); $('importText').value = ''; $('importPreview').textContent = ''; }
-              if (buf.sampleRate < fullRate - 1) {
-                setStatus($('loadStatus'), 'File dài nên trang đã giải mã ở chế độ tiết kiệm RAM (tần số mẫu ' + buf.sampleRate + ' Hz) để tránh sập trang — dò bài, tách và xuất file vẫn bình thường, chỉ giảm nhẹ độ chi tiết âm thanh.', 'ok');
-              } else {
-                clearStatus($('loadStatus'));
-              }
+              // Thong bao xac nhan (kem ghi chu RAM neu co) se hien khi
+              // do xong, trong .then() o tren — khong xoa trang thai o day
+              // de khong lat mat dong "Đang đọc file…" truoc khi do xong.
               updateAll();
-              $('editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+              $('loadStatus').scrollIntoView({ behavior: 'smooth', block: 'start' });
             }, function () {
               setStatus($('loadStatus'), 'Không đọc được file này. Trang chỉ mở được file nhạc phổ biến (MP3, M4A, WAV, OGG…). Anh thử chuyển file sang MP3 rồi thả lại.', 'error');
             });
@@ -1051,14 +1077,18 @@
         }
       }
 
-      /* ================= Dò đổi nhạc =================
+      /* ================= Dò đổi nhạc (V13: MFCC) =================
          Ý tưởng: không cần biết bài nào đang hát, chỉ cần biết âm thanh
-         vừa đổi hẳn. Chia file thành khối 0,5 giây, mỗi khối tính một
-         "dấu vân màu âm" (năng lượng 24 dải tần log + trọng tâm phổ +
-         tỉ lệ qua điểm 0), rồi so sánh trung bình cửa sổ vài giây trước
-         và sau mỗi vị trí bằng khoảng cách cosin — chỗ nào hai bên khác
-         nhau đột ngột nhất là ứng viên chuyển bài (kiểu Foote novelty).
-         Chạy hoàn toàn trên máy từ PCM đã giải mã, không gửi đi đâu. */
+         vừa đổi hẳn. Chia file thành khối 0,5 giây, mỗi khối tính 13 hệ
+         số MFCC (26 dải mel 50–8000 Hz cố định theo Hz, cửa sổ FFT 0,1s
+         cố định theo giây — bất biến theo tần số mẫu, xem DESIGN-V13.md),
+         rồi so sánh trung bình cửa sổ vài giây trước và sau mỗi vị trí
+         bằng khoảng cách cosin — chỗ nào hai bên khác nhau đột ngột nhất
+         là ứng viên chuyển bài (kiểu Foote novelty). Chạy hoàn toàn trên
+         máy từ PCM đã giải mã, không gửi đi đâu.
+         THAM SỐ TẠM (V13, đóng băng từ Vòng 10–11, sẽ chỉnh cùng V14):
+         sens 30, sàn tuyệt đối 0,008, cửa sổ so sánh 12s — KHÔNG phải
+         cấu hình cuối cùng; V14 sẽ sửa cùng bài toán chọn điểm cắt. */
 
       // FFT lặp radix-2 tại chỗ, trả về biên độ phổ (n/2 bin).
       function fftMagnitudes(re, im) {
@@ -1096,56 +1126,84 @@
         return mag;
       }
 
-      // Tính dấu vân màu âm cho mọi khối 0,5 giây — chia đoạn + nhường
+      // --- MFCC (V13): 26 dải mel 50–8000 Hz CỐ ĐỊNH theo Hz, cửa sổ FFT
+      // 0,1s CỐ ĐỊNH theo giây (zero-pad lên luỹ thừa 2 gần nhất vì
+      // fftMagnitudes là radix-2, bắt buộc N là luỹ thừa 2): 44100 → 8192,
+      // 22050 → 4096, 16000 → 2048, 11025 → 2048. Hop 0,5s như V11.
+      var MFCC_N_MEL = 26, MFCC_N = 13, MFCC_F_MIN = 50, MFCC_F_MAX = 8000;
+      function hzToMel(f) { return 2595 * Math.log10(1 + f / 700); }
+      function melToHz(m) { return 700 * (Math.pow(10, m / 2595) - 1); }
+      var melBankCache = {};
+      function melBank(sr, nFft) {
+        var key = sr + '@' + nFft;
+        if (melBankCache[key]) return melBankCache[key];
+        var mMin = hzToMel(MFCC_F_MIN), mMax = hzToMel(MFCC_F_MAX);
+        var centers = [];
+        for (var i = 0; i <= MFCC_N_MEL + 1; i++) centers.push(melToHz(mMin + (mMax - mMin) * i / (MFCC_N_MEL + 1)));
+        var bank = [];
+        for (var m = 1; m <= MFCC_N_MEL; m++) {
+          var left = centers[m - 1], cen = centers[m], right = centers[m + 1];
+          var k0 = Math.max(1, Math.floor(left * nFft / sr));
+          var k1 = Math.min((nFft >> 1) - 1, Math.ceil(right * nFft / sr));
+          var w = [];
+          for (var k = k0; k <= k1; k++) {
+            var f = k * sr / nFft;
+            var weight = f < cen ? (f - left) / (cen - left) : (right - f) / (right - cen);
+            if (weight > 0) w.push([k, weight]);
+          }
+          bank.push(w);
+        }
+        melBankCache[key] = bank;
+        return bank;
+      }
+      var dctTable = [];
+      for (var dn = 0; dn < MFCC_N; dn++) {
+        var drow = [];
+        for (var dm = 0; dm < MFCC_N_MEL; dm++) drow.push(Math.cos(Math.PI * dn * (dm + 0.5) / MFCC_N_MEL));
+        dctTable.push(drow);
+      }
+      function nextPow2(n) { var p = 1; while (p < n) p <<= 1; return p; }
+
+      // Tính 13 hệ số MFCC cho mọi khối 0,5 giây — chia đoạn + nhường
       // luồng chính giữa các đoạn để file dài không khoá giao diện.
       function computeChangeFeatures() {
         if (changeCache && changeCacheBuf === audioBuffer) return Promise.resolve(changeCache);
         var buf = audioBuffer, sr = buf.sampleRate;
         var ch0 = buf.getChannelData(0);
         var ch1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : ch0;
-        var hopSec = 0.5;
+        var hopSec = 0.5, winSec = 0.1;
         var nBlocks = Math.max(2, Math.floor(buf.duration / hopSec));
-        var N = 2048;
-        var bands = 24;
-        var fMin = 50, fMax = Math.min(16000, sr * 0.475);
-        var edges = [];
-        for (var b = 0; b <= bands; b++) edges.push(fMin * Math.pow(fMax / fMin, b / bands));
-        var hann = new Float32Array(N);
-        for (var h = 0; h < N; h++) hann[h] = 0.5 * (1 - Math.cos(2 * Math.PI * h / (N - 1)));
+        var frameSamples = Math.round(winSec * sr);
+        var nFft = nextPow2(frameSamples);
+        var bank = melBank(sr, nFft);
+        var hann = new Float32Array(frameSamples);
+        for (var h = 0; h < frameSamples; h++) hann[h] = 0.5 * (1 - Math.cos(2 * Math.PI * h / (frameSamples - 1)));
         var feats = new Array(nBlocks);
-        var re = new Float64Array(N), im = new Float64Array(N);
+        var re = new Float64Array(nFft), im = new Float64Array(nFft);
         var idx = 0;
         function chunk() {
           var until = Math.min(nBlocks, idx + 240);
           for (; idx < until; idx++) {
             var center = Math.floor((idx * hopSec + hopSec / 2) * sr);
-            var start = center - (N >> 1);
-            for (var s = 0; s < N; s++) {
-              var p = start + s;
-              var v = (p >= 0 && p < ch0.length) ? (ch0[p] + ch1[p]) * 0.5 : 0;
-              re[s] = v * hann[s]; im[s] = 0;
+            var start = center - (frameSamples >> 1);
+            for (var s2 = 0; s2 < nFft; s2++) { re[s2] = 0; im[s2] = 0; }
+            for (var t = 0; t < frameSamples; t++) {
+              var p = start + t;
+              re[t] = (p >= 0 && p < ch0.length) ? (ch0[p] + ch1[p]) * 0.5 * hann[t] : 0;
             }
             var mag = fftMagnitudes(re, im);
-            var vec = new Float32Array(bands + 2);
-            for (var bd = 0; bd < bands; bd++) {
-              var k0 = Math.max(1, Math.floor(edges[bd] * N / sr));
-              var k1 = Math.min(mag.length - 1, Math.ceil(edges[bd + 1] * N / sr));
-              var sum = 0, cnt = 0;
-              for (var kk = k0; kk <= k1; kk++) { sum += mag[kk]; cnt++; }
-              vec[bd] = Math.log(1 + (cnt ? sum / cnt : 0) * 8);
+            var logE = new Float64Array(MFCC_N_MEL);
+            for (var mm = 0; mm < MFCC_N_MEL; mm++) {
+              var sum = 0, w = bank[mm];
+              for (var q = 0; q < w.length; q++) { var pw = mag[w[q][0]]; sum += pw * pw * w[q][1]; }
+              logE[mm] = Math.log(sum + 1);
             }
-            // Trọng tâm phổ (tông sáng/tối) + tỉ lệ qua điểm 0 (nhịp / độ gắt)
-            var wsum = 0, msum = 0;
-            for (var q = 1; q < mag.length; q++) { wsum += mag[q] * (q * sr / N); msum += mag[q]; }
-            vec[bands] = msum > 0 ? clamp((wsum / msum) / (sr / 2), 0, 1) * 2 : 0;
-            var zc = 0, zn = 0, prev = 0;
-            var z0 = Math.max(0, center - Math.floor(hopSec * sr / 2)), z1 = Math.min(ch0.length - 1, center + Math.floor(hopSec * sr / 2));
-            for (var z = z0; z <= z1; z += 4) {
-              var xv = (ch0[z] + ch1[z]) * 0.5;
-              if (zn && ((xv >= 0) !== (prev >= 0))) zc++;
-              prev = xv; zn++;
+            var vec = new Float32Array(MFCC_N);
+            for (var nn = 0; nn < MFCC_N; nn++) {
+              var acc = 0;
+              for (var mm2 = 0; mm2 < MFCC_N_MEL; mm2++) acc += logE[mm2] * dctTable[nn][mm2];
+              vec[nn] = acc;
             }
-            vec[bands + 1] = zn ? clamp(zc / zn * 4, 0, 2) : 0;
             // Chuẩn hoá L2 để so sánh màu âm, không bị át bởi to/nhỏ
             var norm = 0;
             for (var d = 0; d < vec.length; d++) norm += vec[d] * vec[d];
@@ -1184,6 +1242,10 @@
         return t;
       }
 
+      // Sàn tuyệt đối cho thang MFCC V13 (đóng băng Vòng 10–11).
+      // THAM SỐ TẠM — sẽ chỉnh cùng V14 với bài toán chọn điểm cắt.
+      var V13_FLOOR = 0.008;
+
       // Ứng viên đổi nhạc: [{time, strength, len}] — strength = độ đổi đã
       // chuẩn hoá theo điểm đổi mạnh nhất trong file (0–1) để dùng chung
       // được với pickTopCuts khi có ô Số bài.
@@ -1217,12 +1279,14 @@
         for (i = 0; i < n; i++) varr += (sm[i] - mean) * (sm[i] - mean);
         var std = n ? Math.sqrt(varr / n) : 0;
         // Độ nhạy 10–90 → hệ số ngưỡng 2,2 (khó) xuống 0,3 (rất nhạy).
-        // Sàn tuyệt đối 0,10: file một màu âm đều đều thì độ đổi chỉ là
-        // nhiễu số học ~0, ngưỡng tương đối thuần tuý sẽ biến nhiễu đó
-        // thành điểm cắt giả — dưới sàn này coi như không có chỗ đổi nào.
-        if (mx < 0.1) return [];
+        // Sàn tuyệt đối V13 = 0,008 (hiệu chuẩn lưới trên tập chỉnh, xem
+        // FROZEN-V13.json): file một bài thì độ đổi MFCC chỉ là nhiễu
+        // ~0, ngưỡng tương đối thuần tuý sẽ biến nhiễu đó thành điểm cắt
+        // giả — dưới sàn này coi như không có chỗ đổi nào. Sàn V11 (0,10)
+        // không mang sang vì thang MFCC khác hẳn thang dấu vân cũ.
+        // THAM SỐ TẠM: sàn này + sens mặc định sẽ chỉnh cùng V14.
         var kfac = 2.2 - (clamp(sens, 10, 90) - 10) / 80 * 1.9;
-        var thrN = Math.max(mean + kfac * std, 0.1);
+        var thrN = Math.max(mean + kfac * std, V13_FLOOR);
         var out = [];
         for (i = 1; i < n - 1; i++) {
           if (sm[i] <= thrN) continue;
@@ -1448,8 +1512,8 @@
         if (cb) cb.disabled = true;
         if (!firstTime) setStatus($('loadStatus'), 'Đang phân tích màu âm để dò chỗ đổi nhạc… file dài có thể mất vài giây, trang vẫn cuộn xem được.', 'info');
         var sensEl = $('optChangeSens'), winEl = $('optChangeWin');
-        var sens = sensEl ? parseFloat(sensEl.value) : 55;
-        var winSec = winEl ? parseFloat(winEl.value) : 4;
+        var sens = sensEl ? parseFloat(sensEl.value) : 30;
+        var winSec = winEl ? parseFloat(winEl.value) : 12;
         return computeChangeFeatures().then(function (cache) {
           var modeLabel = mode === 'change' ? 'dò đổi nhạc' : 'kết hợp dò lặng + đổi nhạc';
           if (target > 1) {
@@ -1811,7 +1875,7 @@
         if (!play) return null;
         var el = audioCtx.currentTime - play.startedAt;
         var rate = play.rate || 1;
-        if (play.mode === 'file' || play.mode === 'track') {
+        if (play.mode === 'file' || play.mode === 'track' || play.mode === 'cut') {
           var t = play.offset + el * rate;
           return t <= play.until ? t : null;
         }
@@ -1850,6 +1914,14 @@
         $('btnStop').disabled = true;
         $('clockPlay').textContent = '—';
         markPlayingCards();
+        // Reset nút nghe quanh điểm cắt (V16): ẩn thanh chạy, trả lại nhãn nút
+        var cutBtns = document.querySelectorAll('.js-cutlisten');
+        for (var ci = 0; ci < cutBtns.length; ci++) {
+          cutBtns[ci].classList.remove('playing');
+          cutBtns[ci].textContent = 'Nghe quanh điểm cắt';
+        }
+        var cutBars = document.querySelectorAll('.cut-progress.on');
+        for (var cj = 0; cj < cutBars.length; cj++) cutBars[cj].classList.remove('on');
         drawWave();
       }
 
@@ -1875,6 +1947,7 @@
           }
         }
         markPlayingCards();
+        updateCutProgress();
         drawWave();
         rafId = requestAnimationFrame(tick);
       }
@@ -1920,6 +1993,65 @@
         beginPlay({ mode: 'track', sources: [src], startedAt: ctx.currentTime, offset: startAt, until: track.end, trackId: track.id, rate: playRate, dead: false });
       }
 
+      /* Chỉnh tinh điểm cắt (V13.8, Vòng 17): bước nudge mỗi lần bấm, 0,5s hoặc 0,05s. */
+      var fineStep = 0.5;
+      function fmtStep() { return fineStep === 0.5 ? '0,5s' : '0,05s'; }
+
+      /* Nghe quanh điểm cắt (V16, Vòng 16): phát 3s trước + 3s sau điểm cắt,
+         một mạch. Chặn theo đầu/cuối file và theo đầu/cuối hai bài kề điểm
+         cắt (bài kề ngắn hơn 3s thì chỉ nghe đến hết bài đó). Chỉ đọc: không
+         đổi điểm cắt, không pushUndo. Dùng chung audioBuffer đã nạp, không
+         sao chép ArrayBuffer. Bấm lại cùng nút thì dừng; beginPlay() đã dừng
+         mọi phát khác trước nên chỉ một điểm phát tại một thời điểm. */
+      function startCutListen(cutTime, prevSeg, nextSeg) {
+        if (play && play.mode === 'cut' && play.cutTime === cutTime) { stopPlayback(); return; }
+        if (!audioBuffer) return;
+        var ctx = ensureCtx();
+        var winStart = Math.max(0, cutTime - 3);
+        var winEnd = Math.min(duration, cutTime + 3);
+        if (prevSeg) winStart = Math.max(winStart, prevSeg.start);
+        if (nextSeg) winEnd = Math.min(winEnd, nextSeg.end);
+        if (winEnd - winStart < 0.05) return;
+        var src = ctx.createBufferSource();
+        src.buffer = audioBuffer;
+        src.playbackRate.value = playRate;
+        src.connect(ctx.destination);
+        src.start(0, winStart, winEnd - winStart);
+        beginPlay({ mode: 'cut', sources: [src], startedAt: ctx.currentTime, offset: winStart, until: winEnd, cutTime: cutTime, winStart: winStart, winEnd: winEnd, rate: playRate, dead: false });
+        showCutProgress(cutTime, winStart, winEnd);
+      }
+      function showCutProgress(cutTime, winStart, winEnd) {
+        var bars = document.querySelectorAll('.cut-progress');
+        for (var i = 0; i < bars.length; i++) {
+          var on = parseFloat(bars[i].getAttribute('data-cut')) === cutTime;
+          bars[i].classList.toggle('on', on);
+          if (on) {
+            var mark = bars[i].querySelector('.mark');
+            var frac = (cutTime - winStart) / Math.max(0.05, winEnd - winStart);
+            if (mark) mark.style.left = (frac * 100).toFixed(1) + '%';
+            var fill = bars[i].querySelector('.fill');
+            if (fill) fill.style.width = '0%';
+            var lbl = bars[i].querySelector('.lbl');
+            if (lbl) lbl.textContent = 'Đang nghe ' + fmt(winStart) + ' → ' + fmt(winEnd) + ' · vạch đỏ là điểm cắt ' + fmt(cutTime);
+          }
+        }
+        var btns = document.querySelectorAll('.js-cutlisten');
+        for (var j = 0; j < btns.length; j++) {
+          var isThis = parseFloat(btns[j].getAttribute('data-cut')) === cutTime;
+          btns[j].classList.toggle('playing', isThis);
+          btns[j].textContent = isThis ? '■ Dừng nghe' : 'Nghe quanh điểm cắt';
+        }
+      }
+      function updateCutProgress() {
+        var bar = document.querySelector('.cut-progress.on');
+        if (!bar || !play || play.mode !== 'cut') return;
+        var t = currentPlayTime();
+        var frac = t === null ? 1 : (t - play.winStart) / Math.max(0.05, play.winEnd - play.winStart);
+        frac = Math.max(0, Math.min(1, frac));
+        var fill = bar.querySelector('.fill');
+        if (fill) fill.style.width = (frac * 100).toFixed(1) + '%';
+      }
+
       function startSequencePlayback(fromIdx, fromOffset) {
         var list = orderedTracks();
         if (!list.length) return;
@@ -1948,6 +2080,31 @@
       $('btnPlayAll').addEventListener('click', function () { if (audioBuffer) startFilePlayback(0); });
       $('btnPlayCursor').addEventListener('click', function () { if (audioBuffer) startFilePlayback(cursorTime); });
       $('btnStop').addEventListener('click', stopPlayback);
+      /* Chỉnh tinh điểm cắt: dời điểm cắt sau thẻ idx theo bước fineStep.
+         Chặn như kéo vạch cắt: không ngắn hơn 0,3s mỗi bên. Đẩy undo trước
+         khi đổi; dừng phát hiện tại (cửa sổ nghe cũ không còn đúng vị trí). */
+      function nudgeCut(idx, dir) {
+        if (!audioBuffer) return;
+        var cur = tracks[idx + 1], prev = tracks[idx], next = tracks[idx + 2];
+        if (!cur || cur.removed || !prev || prev.removed) return;
+        var lo = prev.start + 0.3, hi = (next && !next.removed ? next.start : duration) - 0.3;
+        var nt = clamp(cur.start + dir * fineStep, lo, hi);
+        if (nt === cur.start) return;
+        pushUndo();
+        cur.start = nt; prev.end = nt;
+        cursorTime = nt; syncCursorInput();
+        stopPlayback();
+        renderList(); updateSummary(); drawWave();
+      }
+      var fineStepBtns = document.querySelectorAll('#fineRow .fine-step');
+      for (var fs = 0; fs < fineStepBtns.length; fs++) {
+        fineStepBtns[fs].addEventListener('click', function () {
+          fineStep = parseFloat(this.getAttribute('data-step'));
+          for (var fj = 0; fj < fineStepBtns.length; fj++) fineStepBtns[fj].classList.toggle('active', fineStepBtns[fj] === this);
+          renderList();
+        });
+      }
+
       $('btnPlayOrder').addEventListener('click', function () {
         if (!orderedTracks().length) return;
         if (play && play.mode === 'sequence') stopPlayback(); else startSequencePlayback();
@@ -2043,12 +2200,17 @@
         $('emptyState').classList.toggle('hidden', ordered.length > 0);
         $('listCount').textContent = ordered.length ? (ordered.length + ' bài · tổng ' + fmt(ordered.reduce(function (a, t) { return a + (t.end - t.start); }, 0))) : '';
         $('metaCount').textContent = activeTracks().length;
+        var totalLen = ordered.reduce(function (a, t) { return a + (t.end - t.start); }, 0);
+        var avgLen = ordered.length ? totalLen / ordered.length : 0;
 
         ordered.forEach(function (t, idx) {
-          var card = document.createElement('div');
-          card.className = 'track' + (idx % 2 === 1 ? ' alt' : '');
-          card.setAttribute('data-id', t.id);
           var naturalIdx = tracks.indexOf(t);
+          var segLen = t.end - t.start;
+          var isShort = ordered.length > 1 && avgLen > 0 && segLen < 0.5 * avgLen;
+          var hasCut = naturalIdx < tracks.length - 1 && !tracks[naturalIdx + 1].removed;
+          var card = document.createElement('div');
+          card.className = 'track' + (idx % 2 === 1 ? ' alt' : '') + (isShort ? ' short-seg' : '');
+          card.setAttribute('data-id', t.id);
           card.innerHTML =
             '<div class="stripe"></div>' +
             '<div class="drag-handle" title="Kéo để đổi vị trí" aria-label="Kéo để đổi vị trí">' +
@@ -2061,15 +2223,18 @@
               '</div>' +
               '<div class="meta">' +
                 '<span class="range mono">' + fmt(t.start) + ' → ' + fmt(t.end) + '</span>' +
-                '<span>Dài: <span class="mono">' + fmt(t.end - t.start) + '</span></span>' +
+                '<span>Dài: <span class="mono">' + fmt(segLen) + '</span>' + (isShort ? ' <span class="short-tag">ngắn bất thường</span>' : '') + '</span>' +
                 '<span>Bài gốc số ' + (naturalIdx + 1) + '</span>' +
               '</div>' +
               '<div class="actions">' +
                 '<button class="icon-btn js-preview" type="button" aria-label="Nghe thử bài này">▶</button>' +
                 '<button class="mini-btn js-down1" type="button">Tải bài này</button>' +
                 (naturalIdx < tracks.length - 1 && !tracks[naturalIdx + 1].removed ? '<button class="mini-btn js-merge" type="button">Gộp với bài sau</button>' : '') +
+                (hasCut ? '<button class="mini-btn cut-listen js-cutlisten" type="button" data-cut="' + t.end + '">Nghe quanh điểm cắt</button>' : '') +
+                (hasCut ? '<button class="mini-btn cut-nudge js-nudge" type="button" data-dir="-1">-' + fmtStep() + '</button><button class="mini-btn cut-nudge js-nudge" type="button" data-dir="1">+' + fmtStep() + '</button>' : '') +
                 '<button class="mini-btn danger js-remove" type="button">Loại bỏ</button>' +
               '</div>' +
+              (hasCut ? '<div class="cut-progress" data-cut="' + t.end + '"><div class="bar"><div class="fill"></div><div class="mark"></div></div><div class="lbl"></div></div>' : '') +
             '</div>' +
             '<div class="move-col">' +
               '<button class="icon-btn js-up" type="button" aria-label="Đưa lên trước" ' + (idx === 0 ? 'disabled' : '') + '>▲</button>' +
@@ -2085,6 +2250,19 @@
             if (play && play.mode === 'track' && play.trackId === t.id) stopPlayback();
             else startTrackPlayback(t);
           });
+          var cb = card.querySelector('.js-cutlisten');
+          if (cb) cb.addEventListener('click', function () {
+            var nx = tracks[naturalIdx + 1];
+            startCutListen(t.end, t, nx && !nx.removed ? nx : null);
+          });
+          var nb = card.querySelectorAll('.js-nudge');
+          for (var ni = 0; ni < nb.length; ni++) {
+            (function (btn) {
+              btn.addEventListener('click', function () {
+                nudgeCut(naturalIdx, parseInt(btn.getAttribute('data-dir'), 10));
+              });
+            })(nb[ni]);
+          }
           card.querySelector('.js-down1').addEventListener('click', function () { exportSingle(t); });
           var mg = card.querySelector('.js-merge');
           if (mg) mg.addEventListener('click', function () { stopPlayback(); mergeWithNext(t); });
@@ -2449,7 +2627,7 @@
         var st = settings();
         $('outThreshold').textContent = '−' + Math.abs(st.db) + ' dB';
         $('outMinSilence').textContent = String(st.minSilence).replace('.', ',') + ' giây';
-        $('outMinTrack').textContent = st.minTrack + ' giây';
+        $('outMinTrack').textContent = st.minTrack >= 60 ? (Math.floor(st.minTrack / 60) + ' phút' + (st.minTrack % 60 ? ' ' + (st.minTrack % 60) + ' giây' : '')) : st.minTrack + ' giây';
         if ($('optChangeSens')) $('outChangeSens').textContent = $('optChangeSens').value;
         if ($('optChangeWin')) $('outChangeWin').textContent = $('optChangeWin').value + ' giây';
       }
@@ -2459,13 +2637,25 @@
       });
       syncOutputs();
       setDetectMode('silence');
-      // Đổi số bài đích (hoặc xoá về trống) là dò lại ngay theo số đó
-      $('optCount').addEventListener('change', function () {
-        if (!audioBuffer) return;
+      // Đổi số bài đích (hoặc xoá về trống) là dò lại ngay theo số đó.
+      // 'change' chạy khi Anh xác nhận ô (Enter/chạm ra ngoài); 'input'
+      // debounce 800ms để trên iPhone gõ xong là tự dò lại ngay cả khi
+      // bàn phím vẫn mở. Cả hai gọi chung một hàm để không dò trùng nhau.
+      var countTimer = null;
+      function redetectForCount() {
+        if (!audioBuffer || detecting) return;
         stopPlayback();
         pushUndo();
         detectTracks(false);
         updateAll();
+      }
+      $('optCount').addEventListener('change', function () {
+        if (countTimer) { clearTimeout(countTimer); countTimer = null; }
+        redetectForCount();
+      });
+      $('optCount').addEventListener('input', function () {
+        if (countTimer) clearTimeout(countTimer);
+        countTimer = setTimeout(function () { countTimer = null; redetectForCount(); }, 800);
       });
 
       /* ================= Xuất file ================= */
