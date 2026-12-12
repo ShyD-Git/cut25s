@@ -412,7 +412,7 @@ a.vibe-item:active{background:var(--surface-2)}
         <input class="rename-input" id="namePrefix" type="text" maxlength="40" placeholder="Để trống = dùng tên file gốc" autocomplete="off" autocapitalize="off" spellcheck="false" />
         <div class="name-preview" id="namePreview">01-tên file gốc.mp3 · 02-tên file gốc.mp3…</div>
       </div>
-      <p class="rename-hint">Để trống: file gốc <b>Luu Nien.mp3</b> → các đoạn là <b>01-Luu Nien.mp3</b>, <b>02-Luu Nien.mp3</b>… Gõ tên khác vào ô trên (vd <b>nhac</b>) thì thành <b>01-nhac.mp3</b>, <b>02-nhac.mp3</b>…</p>
+      <p class="rename-hint">Để trống: file gốc <b>Luu Nien.mp3</b> → các đoạn là <b>01-Luu Nien.mp3</b>, <b>02-Luu Nien.mp3</b>… Gõ tên khác vào ô trên (vd <b>nhac</b>) thì thành <b>01-nhac.mp3</b>, <b>02-nhac.mp3</b>… Khi tải tất cả, các đoạn nằm trong 1 file ZIP tên <b>nhac-cac-doan.zip</b> (để trống thì là <b>Luu Nien-cac-doan.zip</b>).</p>
     </div>
   </section>
 
@@ -424,7 +424,7 @@ a.vibe-item:active{background:var(--surface-2)}
     </div>
     <div class="toolbar-actions">
       <button class="btn btn-outline" id="stopBtn" type="button">■ Dừng phát</button>
-      <button class="btn btn-primary" id="downloadAllBtn" type="button">⬆ Chia sẻ tất cả (.mp3)</button>
+      <button class="btn btn-primary" id="downloadAllBtn" type="button">⬆ Chia sẻ tất cả (.zip)</button>
     </div>
   </div>
 
@@ -433,11 +433,11 @@ a.vibe-item:active{background:var(--surface-2)}
   <div class="how">
     <div><b>1. Chọn nhạc</b><p>Bấm chọn file hoặc kéo thả vào trang.</p></div>
     <div><b id="howTitle">2. Tự cắt 25s</b><p id="howText">Mỗi đoạn 25s, đoạn sau trễ hơn 0,01s. Đoạn cuối lấy phần còn lại.</p></div>
-    <div><b id="howSaveTitle">3. Chia sẻ để lưu</b><p id="howSaveText">Bấm Chia sẻ ở từng đoạn, chọn “Lưu vào Tệp”. Đóng menu là quay lại trang ngay.</p></div>
+    <div><b id="howSaveTitle">3. Chia sẻ để lưu</b><p id="howSaveText">Bấm Chia sẻ ở từng đoạn, hoặc Chia sẻ tất cả để nhận 1 file ZIP chứa mọi đoạn, rồi chọn “Lưu vào Tệp”. Đóng menu là quay lại trang ngay.</p></div>
   </div>
-  <p class="note">File dài thì lần cắt đầu lâu hơn vài giây. Đoạn MP3 đã cắt đúng độ dài từng đoạn nên ghép vào CapCut không còn dư đuôi.</p>
+  <p class="note">File dài thì lần cắt đầu lâu hơn vài giây. Đoạn MP3 đã cắt đúng độ dài từng đoạn nên ghép vào CapCut không còn dư đuôi. “Chia sẻ tất cả” đóng gói mọi đoạn vào một file ZIP duy nhất — lưu vào Tệp rồi bấm vào file ZIP để giải nén ra các đoạn.</p>
   <footer class="foot">
-    <p class="upd">Mã cập nhật: CN25S-V25.4 · 08/12/2026</p>
+    <p class="upd">Mã cập nhật: CN25S-V26.1 · 12/12/2026</p>
   </footer>
 </div>
 
@@ -485,6 +485,7 @@ try{
   var currentFile = null;
   var segments = []; // {index, start, end, duration}
   var hasCustomSeg = false; // true once a per-segment duration edit is applied
+  var preparedZip = null; // {blob, name, key} — all segments packed into one ZIP, kept only until it is shared/downloaded (or a fresh tap is needed to share it)
   var playing = { source:null, index:-1, timer:null, btn:null, raf:null, prog:null, startedAt:0, scrubbing:false };
 
   // Desktop PCs (Windows/macOS): the Web Share sheet is unreliable there —
@@ -585,7 +586,7 @@ try{
     if(titleSegEl) titleSegEl.textContent = l;
     if(pillSegEl) pillSegEl.textContent = s;
     if(statSegEl) statSegEl.textContent = hasCustomSeg ? 'Từng đoạn / 0,01s' : s + ' / 0,01s';
-    if(introTextEl) introTextEl.textContent = 'Chọn 1 file nhạc — trang tự cắt thành các đoạn ' + l + ', cách nhau 0,01 giây. Chọn thời lượng khác ở phần cài đặt bên dưới, hoặc nhập độ dài mới ngay trong một đoạn — số đó tự lưu và áp dụng cho đoạn đó cùng tất cả đoạn sau. Nghe thử rồi bấm ' + dlVerb + ' để lưu.';
+    if(introTextEl) introTextEl.textContent = 'Chọn 1 file nhạc — trang tự cắt thành các đoạn ' + l + ', cách nhau 0,01 giây. Chọn thời lượng khác ở phần cài đặt bên dưới, hoặc nhập độ dài mới ngay trong một đoạn — số đó tự lưu và áp dụng cho đoạn đó cùng tất cả đoạn sau. Nghe thử rồi bấm ' + dlVerb + ' để lưu — ' + dlVerb.toLowerCase() + ' tất cả sẽ đóng gói mọi đoạn vào 1 file ZIP.';
     if(howTitleEl) howTitleEl.textContent = '2. Tự cắt ' + s;
     if(howTextEl) howTextEl.textContent = 'Mỗi đoạn ' + s + ', đoạn sau trễ hơn 0,01s. Đoạn cuối lấy phần còn lại.';
     for(var i=0;i<durPresetBtns.length;i++){
@@ -640,6 +641,7 @@ try{
       } else {
         el.textContent = count + ' đoạn • ' + durShort(SEG) + '/đoạn, cách nhau 0,01s' + (segments[count-1].duration < SEG - 0.05 ? ' • đoạn cuối ' + segments[count-1].duration.toFixed(2) + 's.' : '.') + ' Nhập số giây ở dòng “Dài đoạn này”: áp dụng cho đoạn đó và tất cả đoạn sau.';
       }
+      el.textContent += ' Bấm “' + dlVerb + ' tất cả” để nhận 1 file ZIP chứa mọi đoạn.';
     }
     if(statCount) statCount.textContent = count + ' đoạn';
   }
@@ -768,7 +770,9 @@ try{
   }
 
   function refreshDownloadLabels(){
-    downloadAllBtn.textContent = dlIcon + ' ' + dlVerb + ' tất cả (.' + outFormat + ')';
+    downloadAllBtn.textContent = (preparedZip && preparedZip.key === zipKey())
+      ? dlIcon + ' Bấm để ' + dlVerb.toLowerCase() + ' ZIP'
+      : dlIcon + ' ' + dlVerb + ' tất cả (.zip)';
     var btns = segmentList.querySelectorAll('.dl-btn');
     for(var i=0;i<btns.length;i++){
       btns[i].textContent = dlIcon + ' ' + dlVerb + ' đoạn ' + (i+1) + ' (.' + outFormat + ')';
@@ -1160,6 +1164,137 @@ try{
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
   }
 
+
+  // ---------- ZIP: pack every segment into ONE file ----------
+  // "Chia sẻ / Tải về tất cả" used to hand over each segment as its own
+  // file — a dozen loose files to save one by one. Now all segments are
+  // packed into a single .zip and that one file is shared/downloaded.
+  // The ZIP is written by hand in "store" mode (no compression): MP3 is
+  // already compressed so deflate would gain almost nothing, and store
+  // mode needs no extra library (nothing to load from a CDN) and almost
+  // no extra RAM — each segment Blob is referenced as a part of the ZIP
+  // Blob instead of being copied into a second full-size buffer. The
+  // only per-file work is a CRC32 pass over its bytes.
+  var crcTable = null;
+  function crc32(bytes){
+    if(!crcTable){
+      crcTable = new Int32Array(256);
+      for(var n=0;n<256;n++){
+        var c = n;
+        for(var k=0;k<8;k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        crcTable[n] = c;
+      }
+    }
+    var crc = 0xFFFFFFFF;
+    for(var i=0;i<bytes.length;i++){
+      crc = crcTable[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function zipFileName(){
+    var custom = cleanPrefix(namePrefixInput ? namePrefixInput.value : '');
+    return (custom || originalBase()) + '-cac-doan.zip';
+  }
+  // Fingerprint of everything the packed ZIP depends on. If the format,
+  // bitrate, name or segment layout changes after packing, the key no
+  // longer matches and the ZIP is rebuilt instead of handing over stale
+  // segments.
+  function zipKey(){
+    return [
+      currentFile ? currentFile.name + '|' + currentFile.size + '|' + (currentFile.lastModified || 0) : '',
+      currentBuffer ? currentBuffer.sampleRate + '|' + currentBuffer.duration : '',
+      outFormat, mp3Bitrate,
+      namePrefixInput ? namePrefixInput.value : '',
+      segments.map(function(sg){ return sg.start + '-' + sg.end; }).join(',')
+    ].join('::');
+  }
+  async function buildZipBlob(items){
+    var now = new Date();
+    var dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | (Math.floor(now.getSeconds() / 2) & 31);
+    var dosDate = (((Math.max(1980, Math.min(2107, now.getFullYear())) - 1980) & 127) << 9)
+      | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+    var enc = new TextEncoder();
+    var parts = [], central = [], offset = 0;
+    for(var i=0;i<items.length;i++){
+      var it = items[i];
+      var nameBytes = enc.encode(it.name);
+      var size = it.blob.size;
+      if(size > 0xFFFFFFF0 || offset > 0xFFFFFFF0){
+        throw new Error('File quá lớn để đóng gói ZIP — Anh chia nhỏ file gốc rồi cắt từng đợt nhé.');
+      }
+      var crc = crc32(new Uint8Array(await it.blob.arrayBuffer()));
+      // Local file header (30 bytes) + name + the segment Blob itself.
+      // Flag bit 11 marks the name as UTF-8 so Vietnamese names survive
+      // unzipping in Files / Explorer.
+      var lh = new Uint8Array(30), lv = new DataView(lh.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);          // version needed
+      lv.setUint16(6, 0x0800, true);      // UTF-8 filename flag
+      lv.setUint16(8, 0, true);           // method 0 = store
+      lv.setUint16(10, dosTime, true);
+      lv.setUint16(12, dosDate, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, size, true);       // compressed = stored size
+      lv.setUint32(22, size, true);       // uncompressed size
+      lv.setUint16(26, nameBytes.length, true);
+      lv.setUint16(28, 0, true);          // extra field length
+      parts.push(lh, nameBytes, it.blob);
+      // Central directory entry (46 bytes) + name.
+      var ch = new Uint8Array(46), cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, (3 << 8) | 20, true); // made by: Unix, ZIP 2.0
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, dosTime, true);
+      cv.setUint16(14, dosDate, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, size, true);
+      cv.setUint32(24, size, true);
+      cv.setUint16(28, nameBytes.length, true);
+      // extra / comment / disk / internal attrs stay 0
+      cv.setUint32(38, (0x81A4 << 16) >>> 0, true); // regular file, 0644
+      cv.setUint32(42, offset, true);
+      central.push(ch, nameBytes);
+      offset += 30 + nameBytes.length + size;
+    }
+    var cdSize = 0;
+    for(var j=0;j<central.length;j++) cdSize += central[j].length;
+    var eo = new Uint8Array(22), ev = new DataView(eo.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, items.length, true);
+    ev.setUint16(10, items.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, offset, true);
+    return new Blob(parts.concat(central, [eo]), { type: 'application/zip' });
+  }
+  // Hand the packed ZIP over: one share sheet with one file on phones,
+  // one direct download on PC. Returns true when it was delivered.
+  // Encoding many segments can outlast the tap that started it, and iOS
+  // then refuses to open the share sheet — in that case (or when the
+  // sheet is dismissed) the ZIP stays packed and the button turns into
+  // "Bấm để chia sẻ ZIP", so the next tap shares it instantly with no
+  // re-encoding.
+  async function deliverPreparedZip(){
+    var file = new File([preparedZip.blob], preparedZip.name, { type: 'application/zip' });
+    if(canShareFiles([file])){
+      try{
+        // Files only, no title: a title becomes a stray .txt on iOS "Save to Files".
+        await navigator.share({ files: [file] });
+        return true;
+      }catch(err){
+        if(err && err.name === 'AbortError'){
+          showStatus('Đã đóng gói xong ' + segments.length + ' đoạn vào 1 file ZIP (' + preparedZip.name + '). Anh bấm nút “Bấm để chia sẻ ZIP” khi muốn lưu — không cần nén lại.', 'loading');
+        } else {
+          showStatus('Đã đóng gói xong ' + segments.length + ' đoạn vào 1 file ZIP (' + preparedZip.name + '), nhưng menu chia sẻ chưa mở được ngay. Anh bấm nút “Bấm để chia sẻ ZIP” thêm một lần nhé.', 'loading');
+        }
+        return false;
+      }
+    }
+    fallbackDownload(preparedZip.blob, preparedZip.name);
+    return true;
+  }
+
   // Encode, then open the system share sheet straight away. The page never
   // navigates away, so when the sheet closes the user is right back on the
   // segment list — no getting stuck on a download screen.
@@ -1529,6 +1664,7 @@ try{
   async function handleFile(file){
     if(!file) return;
     stopPlayback();
+    preparedZip = null;
     hideStatus();
     setProgress(12);
     showStatus('Đang đọc file “'+file.name+'”…', 'loading');
@@ -1622,7 +1758,7 @@ try{
 
   resetBtn.addEventListener('click', function(){
     stopPlayback();
-    currentBuffer=null; currentFile=null; segments=[]; inputExt='';
+    currentBuffer=null; currentFile=null; segments=[]; inputExt=''; preparedZip=null;
     fileCard.classList.remove('show');
     toolbar.classList.remove('show');
     segmentList.innerHTML='';
@@ -1631,54 +1767,52 @@ try{
   });
   stopBtn.addEventListener('click', stopPlayback);
   downloadAllBtn.addEventListener('click', async function(){
-    if(!segments.length || !currentBuffer) return;
-    // Encode everything first (synchronously, so the share sheet can open
-    // straight from this tap), then share all files in ONE sheet.
-    downloadAllBtn.disabled=true;
-    downloadAllBtn.textContent='Đang chuẩn bị '+segments.length+' đoạn…';
-    var items = [];
-    try{
-      for(var i=0;i<segments.length;i++){
-        var enc = await encodeSegment(segments[i]);
-        items.push({ blob: enc.blob, name: shortName(segments[i].index, enc.ext) });
-      }
-    }catch(err){
-      console.error(err);
-      showStatus(err && err.message ? err.message : 'Không tạo được file — Anh thử chọn WAV.', 'error');
-      downloadAllBtn.disabled=false;
+    if(!segments.length || !currentBuffer || downloadAllBtn.disabled) return;
+    // A ZIP packed on a previous tap is still valid: share/download it
+    // straight from this fresh tap, no re-encoding.
+    if(preparedZip && preparedZip.key === zipKey()){
+      downloadAllBtn.disabled = true;
+      var delivered = await deliverPreparedZip();
+      if(delivered){ preparedZip = null; hideStatus(); }
+      downloadAllBtn.disabled = false;
       refreshDownloadLabels();
       return;
     }
-    var files = items.map(function(it){ return new File([it.blob], it.name, { type: it.blob.type }); });
-    downloadAllBtn.disabled=false;
+    preparedZip = null;
+    downloadAllBtn.disabled = true;
+    setProgress(2);
+    var items = [];
+    try{
+      for(var i=0;i<segments.length;i++){
+        downloadAllBtn.textContent = (outFormat === 'mp3' ? 'Đang nén đoạn ' : 'Đang chuẩn bị đoạn ')
+          + (i+1) + '/' + segments.length + '…';
+        setProgress(Math.round(i / segments.length * 90));
+        // Yield so the progress text actually paints between segments.
+        await new Promise(function(r){ setTimeout(r, 0); });
+        var enc = await encodeSegment(segments[i]);
+        items.push({ blob: enc.blob, name: shortName(segments[i].index, enc.ext) });
+      }
+      downloadAllBtn.textContent = 'Đang đóng gói ZIP…';
+      setProgress(95);
+      await new Promise(function(r){ setTimeout(r, 0); });
+      var zipBlob = await buildZipBlob(items);
+      items = null; // segment Blobs now live on as parts of the ZIP Blob
+      preparedZip = { blob: zipBlob, name: zipFileName(), key: zipKey() };
+    }catch(err){
+      console.error(err);
+      showStatus(err && err.message ? err.message : 'Không tạo được file ZIP — Anh thử chọn WAV hoặc cắt lại nhé.', 'error');
+      preparedZip = null;
+      setProgress(null);
+      downloadAllBtn.disabled = false;
+      refreshDownloadLabels();
+      return;
+    }
+    setProgress(100);
+    setTimeout(function(){ setProgress(null); }, 350);
+    var ok = await deliverPreparedZip();
+    if(ok) preparedZip = null; // free the packed copy once it is saved
+    downloadAllBtn.disabled = false;
     refreshDownloadLabels();
-    if(canShareFiles(files)){
-      try{
-        // Files only, no title: a title becomes a stray .txt on iOS "Save to Files".
-        await navigator.share({ files: files });
-        // Sheet closed — still on this page, nothing to navigate back from.
-        return;
-      }catch(err){
-        if(err && err.name === 'AbortError') return; // user dismissed: stay on page
-        // Share failed for another reason: fall through to classic downloads.
-      }
-    }
-    // Fallback for browsers without file sharing: sequential downloads.
-    var j=0;
-    downloadAllBtn.disabled=true;
-    downloadAllBtn.textContent='Đang tải 0/'+items.length+'…';
-    function next(){
-      if(j>=items.length){
-        downloadAllBtn.disabled=false;
-        refreshDownloadLabels();
-        return;
-      }
-      fallbackDownload(items[j].blob, items[j].name);
-      j++;
-      downloadAllBtn.textContent='Đang tải '+j+'/'+items.length+'…';
-      setTimeout(next, outFormat==='mp3' ? 900 : 650);
-    }
-    next();
   });
 
   // On PC the save flow is a plain download, so the static copy that talks
@@ -1689,7 +1823,7 @@ try{
     var howSaveTitle = document.getElementById('howSaveTitle');
     if(howSaveTitle) howSaveTitle.textContent = '3. Tải về để lưu';
     var howSaveText = document.getElementById('howSaveText');
-    if(howSaveText) howSaveText.textContent = 'Bấm Tải về ở từng đoạn — file tải thẳng xuống máy, không qua menu chia sẻ.';
+    if(howSaveText) howSaveText.textContent = 'Bấm Tải về ở từng đoạn, hoặc Tải về tất cả để nhận 1 file ZIP chứa mọi đoạn — file tải thẳng xuống máy, không qua menu chia sẻ.';
   }
 
   // Initialise selector UI — default MP3 at 128k, default segment 25s
