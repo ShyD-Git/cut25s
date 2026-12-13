@@ -437,7 +437,7 @@ a.vibe-item:active{background:var(--surface-2)}
   </div>
   <p class="note">File dài thì lần cắt đầu lâu hơn vài giây. Đoạn MP3 đã cắt đúng độ dài từng đoạn nên ghép vào CapCut không còn dư đuôi. “Chia sẻ tất cả” đóng gói mọi đoạn vào một file ZIP duy nhất — lưu vào Tệp rồi bấm vào file ZIP để giải nén ra các đoạn.</p>
   <footer class="foot">
-    <p class="upd">Mã cập nhật: CN25S-V26.1 · 12/12/2026</p>
+    <p class="upd">Mã cập nhật: CN25S-V26.2 · 13/12/2026</p>
   </footer>
 </div>
 
@@ -694,7 +694,21 @@ try{
       nIdx++;
     }
     if(!tail.length) return false;
-    segments = segments.slice(0, idx).concat(tail);
+    var head = segments.slice(0, idx).map(function(s){
+      return { index:s.index, start:s.start, end:s.end, duration:s.duration };
+    });
+    var lastTail = tail[tail.length - 1];
+    if(lastTail.end < total - 0.001){
+      lastTail.end = total;
+      lastTail.duration = Math.round((lastTail.end - lastTail.start) * 100) / 100;
+    }
+    if(lastTail.duration < 0.2 && (tail.length > 1 || head.length)){
+      var prevTail = tail.length > 1 ? tail[tail.length - 2] : head[head.length - 1];
+      prevTail.end = total;
+      prevTail.duration = Math.round((prevTail.end - prevTail.start) * 100) / 100;
+      tail.pop();
+    }
+    segments = head.concat(tail);
     // Save the value as the current duration: the header, the pills and
     // the "Thời lượng mỗi đoạn" box all show it, and any later re-cut
     // (or the next file) keeps using it until it is changed again.
