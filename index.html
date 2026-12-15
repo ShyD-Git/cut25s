@@ -437,7 +437,7 @@ a.vibe-item:active{background:var(--surface-2)}
   </div>
   <p class="note">File dài thì lần cắt đầu lâu hơn vài giây. Đoạn MP3 đã cắt đúng độ dài từng đoạn nên ghép vào CapCut không còn dư đuôi. “Chia sẻ tất cả” đóng gói mọi đoạn vào một file ZIP duy nhất — lưu vào Tệp rồi bấm vào file ZIP để giải nén ra các đoạn.</p>
   <footer class="foot">
-    <p class="upd">Mã cập nhật: CN25S-V26.2 · 13/12/2026</p>
+    <p class="upd">Mã cập nhật: CN25S-V26.3 · 15/12/2026</p>
   </footer>
 </div>
 
@@ -1093,20 +1093,47 @@ try{
     });
     return mp3LoadPromise;
   }
-  function sliceToMp3Blob(buffer, startSec, endSec){
+  // MP3 export rate is fixed at 48kHz (V26.3, user choice 15/12/2026):
+  // the 1152-sample frame grid at 48kHz lands a 25s segment at 25.008s
+  // (8ms over) instead of 25.0253s at 44.1kHz, for tools that ignore
+  // gapless info and count frames. Segments are resampled to 48kHz with
+  // OfflineAudioContext before encoding; very long segments (>300s) keep
+  // the source rate to bound the render buffer.
+  var MP3_EXPORT_RATE = 48000;
+  async function sliceToMp3Blob(buffer, startSec, endSec){
     var Mp3Encoder = getMp3Encoder();
     if(!Mp3Encoder) throw new Error('Bộ mã hoá MP3 chưa tải được — Anh thử tải lại trang, hoặc chọn WAV.');
-    var sampleRate = buffer.sampleRate;
-    var startSample = Math.floor(startSec * sampleRate);
-    var endSample = Math.min(buffer.length, Math.floor(endSec * sampleRate));
-    var frameCount = endSample - startSample;
+    var srcRate = buffer.sampleRate;
+    var startSample = Math.floor(startSec * srcRate);
+    var endSample = Math.min(buffer.length, Math.floor(endSec * srcRate));
+    var srcCount = endSample - startSample;
     var numCh = Math.min(2, buffer.numberOfChannels);
+    var segSec = srcCount / srcRate;
+    var useRate = (srcRate !== MP3_EXPORT_RATE && segSec <= 300) ? MP3_EXPORT_RATE : srcRate;
+    // Channel data at the export rate, segment-local (index 0 = segment start).
+    var chan = [];
+    if(useRate === srcRate){
+      for(var c=0;c<numCh;c++) chan.push(buffer.getChannelData(c).subarray(startSample, endSample));
+    } else {
+      var outCount = Math.round(segSec * useRate);
+      var Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      var ctx = new Off(numCh, outCount, useRate);
+      var slice = ctx.createBuffer(numCh, srcCount, srcRate);
+      for(var c2=0;c2<numCh;c2++) slice.getChannelData(c2).set(buffer.getChannelData(c2).subarray(startSample, endSample));
+      var node = ctx.createBufferSource();
+      node.buffer = slice;
+      node.connect(ctx.destination);
+      node.start();
+      var rendered = await ctx.startRendering();
+      for(var c3=0;c3<numCh;c3++) chan.push(rendered.getChannelData(c3));
+    }
+    var frameCount = chan[0].length;
     // Run lamejs over `count` samples starting at sample `from` of the
-    // decoded buffer and return the joined raw MP3 stream.
+    // segment-local channel data and return the joined raw MP3 stream.
     function runEncoder(from, count){
-      var left = floatTo16(buffer.getChannelData(0), from, count);
-      var right = numCh > 1 ? floatTo16(buffer.getChannelData(1), from, count) : null;
-      var enc = new Mp3Encoder(numCh, sampleRate, mp3Bitrate);
+      var left = floatTo16(chan[0], from, count);
+      var right = numCh > 1 ? floatTo16(chan[1], from, count) : null;
+      var enc = new Mp3Encoder(numCh, useRate, mp3Bitrate);
       var parts = [];
       var BLOCK = 1152;
       for(var i=0;i<count;i+=BLOCK){
@@ -1123,23 +1150,21 @@ try{
       for(var q=0;q<parts.length;q++){ joined.set(parts[q], pos); pos += parts[q].length; }
       return joined;
     }
-    // Main path: encode the segment at its true position (the header, not
-    // sample-skipping, absorbs the encoder delay), keep every frame, and
-    // stamp the stream with the gapless header so players trim it to the
-    // exact segment length.
-    var raw = runEncoder(startSample, frameCount);
-    var headered = addGaplessHeader(raw, frameCount);
-    if(headered) return new Blob([headered], {type:'audio/mpeg'});
-    // Fallback (stream could not be framed with a header): the previous
-    // approach — feed from 1105 samples in so the content starts on time,
-    // then truncate at the frame boundary nearest the exact length.
+    // Main path (V26.3, measured 15/12/2026): Dreamina/CapCut ignore the
+    // gapless Xing header, so a headered 25s segment read as 25.09s there
+    // (frame rounding + lamejs' extra frame + the Xing frame itself).
+    // Instead, feed from 1105 samples in (encoder delay 576 + decoder
+    // delay 529) so the content starts exactly on time, then truncate at
+    // the first frame boundary that does NOT fall short of the segment
+    // length (user rule 15/12/2026: never under, as close above as the
+    // frame grid allows). At the 48kHz export rate a 25s segment decodes
+    // to 25.008s in every tool, gapless-aware or not.
     var skip = Math.min(1105, Math.max(0, frameCount - 1));
-    var legacy = runEncoder(startSample + skip, frameCount - skip);
-    var spf = sampleRate >= 32000 ? 1152 : 576;
-    var budget = Math.max(spf, Math.round(frameCount / spf) * spf);
+    var legacy = runEncoder(skip, frameCount - skip);
+    var spf = useRate >= 32000 ? 1152 : 576;
+    var budget = Math.max(spf, Math.ceil(frameCount / spf) * spf);
     return new Blob([truncateMp3Frames(legacy, budget)], {type:'audio/mpeg'});
   }
-
   function baseName(name){
     var n = name.replace(/\.[^.]+$/,'');
     n = n.replace(/[\\\/:*?"<>|]/g,'-').trim();
@@ -1153,7 +1178,7 @@ try{
     if(outFormat === 'mp3'){
       var encFn = await ensureMp3Encoder();
       if(!encFn) throw new Error('Bộ mã hoá MP3 chưa tải được — Anh thử tải lại trang, hoặc chọn WAV.');
-      return { blob: sliceToMp3Blob(currentBuffer, seg.start, seg.end), ext: 'mp3' };
+      return { blob: await sliceToMp3Blob(currentBuffer, seg.start, seg.end), ext: 'mp3' };
     }
     return { blob: sliceToWavBlob(currentBuffer, seg.start, seg.end), ext: 'wav' };
   }
