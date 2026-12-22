@@ -40,7 +40,18 @@ body{margin:0;color:var(--navy);overflow-x:hidden;
 header{padding:26px 4px 6px}
 .topRow{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .themeBtn{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--navy);
-  border-radius:99px;padding:7px 14px;font-size:13px;font-weight:800;min-height:34px}
+  border-radius:50%;width:38px;height:38px;padding:0;display:grid;place-items:center}
+.themeBtn svg{width:19px;height:19px;display:block}
+.updateBar{display:none;position:fixed;left:14px;right:14px;top:calc(10px + env(safe-area-inset-top));
+  z-index:50;max-width:640px;margin:0 auto;background:var(--card);border:1px solid var(--softline);
+  border-radius:16px;padding:11px 12px;box-shadow:0 12px 32px var(--shadow);
+  align-items:center;gap:10px}
+.updateBar.show{display:flex}
+.updateBar .ut{flex:1;min-width:0;font-size:13.5px;font-weight:750;line-height:1.4}
+.updateBar .ur{flex:0 0 auto;border:0;background:var(--blue2);color:#fff;font-weight:800;
+  font-size:13px;border-radius:99px;padding:8px 14px;min-height:36px}
+.updateBar .ux{flex:0 0 auto;border:0;background:none;color:var(--muted);font-size:17px;
+  padding:4px 6px;line-height:1}
 .brand{font-size:11px;letter-spacing:.3em;color:var(--blue);font-weight:800;text-transform:uppercase}
 h1{margin:8px 0 5px;font-size:clamp(31px,8.5vw,46px);line-height:1.04;letter-spacing:-.02em;font-weight:850}
 .sub{color:var(--muted);font-size:14.5px;line-height:1.45;margin:0}
@@ -128,11 +139,16 @@ footer a{color:var(--muted);text-decoration:none;margin-right:14px;white-space:n
 </style>
 </head>
 <body>
+<div class="updateBar" id="updateBar" role="status">
+  <div class="ut" id="updateTxt">Có bản cập nhật mới</div>
+  <button type="button" class="ur" id="btnReload">Tải lại</button>
+  <button type="button" class="ux" id="btnUpdateClose" aria-label="Đóng">×</button>
+</div>
 <div class="wrap">
   <header>
     <div class="topRow">
       <div class="brand">Dương Đăng</div>
-      <button type="button" class="themeBtn" id="btnTheme" aria-pressed="false">Tối</button>
+      <button type="button" class="themeBtn" id="btnTheme" aria-pressed="false" aria-label="Đổi giao diện sáng tối"></button>
     </div>
     <h1>Trả Lời Người Xem</h1>
     <p class="sub">268 mẫu câu phản hồi comment kênh nhạc Chúa.</p>
@@ -190,7 +206,7 @@ footer a{color:var(--muted);text-decoration:none;margin-right:14px;white-space:n
 
   <footer>
     <div><a href="../">Cắt Nhạc 25s</a><a href="../tach-bai/">Tách Bài</a><a href="../xao-tron/">Xáo Trộn</a><a href="../ghep-nhac/">Ghép Nhạc</a><a href="../cat-video/">Cắt Video</a></div>
-    <div>TL-V8 · Dương Đăng</div>
+    <div>TL-V9 · Dương Đăng</div>
   </footer>
 </div>
 
@@ -653,7 +669,9 @@ document.getElementById("btnClearImg").addEventListener("click", function(){
 function applyTheme(t){
   document.documentElement.dataset.theme = t;
   var btn = document.getElementById("btnTheme");
-  btn.textContent = t === "dark" ? "Sáng" : "Tối";
+  btn.innerHTML = t === "dark"
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3L19 19M19 5l-1.7 1.7M6.7 17.3L5 19"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>';
   btn.setAttribute("aria-pressed", t === "dark" ? "true" : "false");
   document.getElementById("themeColor").setAttribute("content", t === "dark" ? "#0a1a2e" : "#e8f2fd");
 }
@@ -662,6 +680,35 @@ document.getElementById("btnTheme").addEventListener("click", function(){
   var t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   try{ localStorage.setItem("comment-chua-theme", t); }catch(e){}
   applyTheme(t);
+});
+
+/* Bao ban cap nhat moi: doc lai chinh trang nay khong cache, so so phien ban */
+var APP_VER = 9, updateDismissed = 0;
+function checkUpdate(){
+  if(!/^https?:$/.test(location.protocol)) return;
+  fetch(location.pathname + "?kiem-tra=" + Date.now(), {cache:"no-store"})
+    .then(function(r){ return r.ok ? r.text() : ""; })
+    .then(function(html){
+      var m = html.match(/TL-V(\d+) · Dương Đăng/);
+      if(!m) return;
+      var v = parseInt(m[1], 10);
+      if(v > APP_VER && v !== updateDismissed){
+        document.getElementById("updateTxt").textContent = "Có bản cập nhật mới TL-V" + v;
+        document.getElementById("updateBar").classList.add("show");
+        document.getElementById("btnUpdateClose").onclick = function(){
+          updateDismissed = v;
+          document.getElementById("updateBar").classList.remove("show");
+        };
+      }
+    }).catch(function(){});
+}
+document.getElementById("btnReload").addEventListener("click", function(){
+  location.replace(location.pathname + "?ban=" + Date.now());
+});
+setTimeout(checkUpdate, 4000);
+setInterval(checkUpdate, 5 * 60 * 1000);
+document.addEventListener("visibilitychange", function(){
+  if(!document.hidden) checkUpdate();
 });
 
 render();
