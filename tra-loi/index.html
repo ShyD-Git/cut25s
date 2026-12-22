@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e8f2fd">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Trả Lời Người Xem">
+<title>Trả Lời Người Xem — Mẫu comment tiếng Tây Ban Nha</title>
+<style>
+:root{
+  --bg:#e8f2fd; --card:#ffffff; --line:#cfdff2; --navy:#0b2a4a; --muted:#5b718c;
+  --blue:#0b63ce; --blue2:#1677ff; --soft:#eaf4ff; --ok:#1d9d63; --radius:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{margin:0;color:var(--navy);overflow-x:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+  background:linear-gradient(180deg,#dcecff 0,#eef6ff 260px,#f4f9ff 100%);
+  padding:0 14px calc(76px + env(safe-area-inset-bottom))}
+.wrap{max-width:780px;margin:0 auto}
+header{padding:26px 4px 6px}
+.brand{font-size:11px;letter-spacing:.3em;color:var(--blue);font-weight:800;text-transform:uppercase}
+h1{margin:8px 0 5px;font-size:clamp(31px,8.5vw,46px);line-height:1.04;letter-spacing:-.02em;font-weight:850}
+.sub{color:var(--muted);font-size:14.5px;line-height:1.45;margin:0}
+.stats{display:flex;gap:8px;align-items:baseline;margin-top:14px;flex-wrap:wrap}
+.stats b{font-size:26px;color:var(--blue)}
+.stats span{color:var(--muted);font-size:13px}
+.bar{height:6px;background:#d3e5f8;border-radius:99px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--blue2);border-radius:99px;transition:width .35s}
+section{background:var(--card);border:1px solid var(--line);border-radius:20px;
+  padding:14px;margin-top:12px;box-shadow:0 8px 24px rgba(11,99,206,.07)}
+h2{margin:0 0 3px;font-size:16.5px;letter-spacing:-.01em}
+.hint{color:var(--muted);font-size:13px;line-height:1.5;margin:0 0 12px}
+.row{display:flex;gap:7px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.row::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:#fff;color:var(--muted);
+  border-radius:99px;padding:6px 11px;font-size:12.5px;font-weight:700;white-space:nowrap;cursor:pointer;font:inherit}
+.chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.chip .n{opacity:.6;margin-left:5px;font-weight:600}
+.hero{background:var(--soft);border:1px solid #bcd8fb;border-radius:var(--radius);padding:14px}
+.hero .top{display:flex;justify-content:space-between;gap:8px;font-size:11px;letter-spacing:.14em;font-weight:800}
+.hero .num{color:var(--blue)} .hero .cat{color:var(--muted);text-transform:uppercase;text-align:right}
+.hero .es{font-size:18px;line-height:1.4;font-weight:750;margin-top:10px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.hero .vi{color:var(--muted);font-size:14px;line-height:1.5;margin-top:6px}
+.btns{display:grid;grid-template-columns:1.3fr 1fr auto;gap:8px;margin-top:11px}
+button{font:inherit;cursor:pointer}
+.btn{border-radius:99px;padding:9px 12px;font-weight:800;font-size:13.5px;border:1px solid var(--line);
+  background:#fff;color:var(--navy);min-height:38px}
+.btn.primary{background:var(--blue2);border-color:var(--blue2);color:#fff}
+.btn:active{transform:scale(.985)}
+.btn:disabled{opacity:.55}
+textarea,.search{width:100%;border:1px solid var(--line);border-radius:14px;background:#fbfdff;
+  color:var(--navy);font-size:16px;padding:13px 14px;outline:none;font-family:inherit}
+textarea{min-height:86px;resize:vertical;line-height:1.45}
+textarea:focus,.search:focus{border-color:var(--blue2)}
+.fileBtn{display:block;text-align:center;border:1.5px dashed #9cc4f5;background:var(--soft);
+  color:var(--blue);font-weight:800;border-radius:14px;padding:12px;font-size:14px;cursor:pointer}
+#preview{display:none;width:100%;max-height:320px;object-fit:contain;border-radius:14px;
+  border:1px solid var(--line);margin-top:10px;background:#fff}
+.status{font-size:13px;color:var(--muted);line-height:1.55;margin-top:10px;min-height:20px}
+.result{display:none;background:var(--soft);border:1px solid #bcd8fb;border-radius:14px;padding:14px;margin-top:12px}
+.result .lbl{font-size:11px;letter-spacing:.14em;font-weight:800;color:var(--blue);text-transform:uppercase}
+.result .txt{font-size:16px;line-height:1.5;margin-top:6px;overflow-wrap:anywhere}
+.result .intent{color:var(--muted);font-size:13px;margin-top:8px;line-height:1.5}
+.sugg{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.mini{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px;background:#fff;min-width:0}
+.mini .body{flex:1;min-width:0}
+.mini .es{font-size:15px;font-weight:700;line-height:1.38;overflow-wrap:anywhere}
+.mini .vi{font-size:12.5px;color:var(--muted);line-height:1.4;margin-top:3px;overflow-wrap:anywhere}
+.mini.used{opacity:.5}
+.copy{flex:0 0 auto;border-radius:99px;border:0;background:var(--blue2);color:#fff;
+  font-weight:800;font-size:13px;padding:8px 14px;min-height:36px}
+.copy.done{background:var(--ok)}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:10px}
+.seg button{flex:1;background:#fff;border:0;color:var(--muted);padding:8px 4px;font-size:13px;font-weight:750}
+.seg button.on{background:var(--soft);color:var(--blue)}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}
+.meta span{color:var(--muted);font-size:13px}
+.link{background:none;border:0;color:var(--muted);font-size:13px;font-weight:650;padding:6px 0;
+  text-decoration:underline;text-underline-offset:3px}
+.list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.pin{flex:0 0 auto;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--muted);
+  font-weight:700;font-size:12.5px;padding:8px 11px;min-height:36px}
+.pin.on{color:var(--blue);border-color:#9cc4f5;background:var(--soft)}
+.more{width:100%;margin-top:12px}
+.blockBtn{display:block;width:100%;text-align:left;border:1px solid var(--line);background:#fff;
+  border-radius:13px;padding:10px 12px;margin-top:8px;color:var(--navy)}
+.blockBtn.on{border-color:var(--blue2);background:var(--soft)}
+.blockBtn .bl{font-size:11px;letter-spacing:.1em;font-weight:800;color:var(--blue);text-transform:uppercase}
+.blockBtn .bt{font-size:14px;line-height:1.42;margin-top:3px;overflow-wrap:anywhere}
+.blockBtn.own{opacity:.55}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:26px 16px;text-align:center;color:var(--muted);line-height:1.55}
+footer{padding:26px 4px 6px;color:#7d92ac;font-size:12.5px;line-height:2}
+footer a{color:var(--muted);text-decoration:none;margin-right:14px;white-space:nowrap}
+.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+  background:rgba(244,249,255,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--line)}
+.bottom .in{max-width:780px;margin:0 auto;display:grid;grid-template-columns:1fr auto;gap:10px}
+.bottom .btn{padding:10px 14px}
+.toast{position:fixed;left:50%;bottom:calc(72px + env(safe-area-inset-bottom));transform:translate(-50%,16px);
+  background:var(--navy);color:#fff;font-weight:750;font-size:14px;padding:11px 18px;border-radius:99px;
+  opacity:0;pointer-events:none;transition:.22s;z-index:40;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+:focus-visible{outline:2px solid var(--blue2);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">Dương Đăng</div>
+    <h1>Trả Lời Người Xem</h1>
+    <p class="sub">268 mẫu câu phản hồi comment kênh nhạc Chúa.</p>
+    <div class="stats"><b id="remain">268</b><span>câu chưa dùng</span><span id="usedTxt">· đã dùng 0/268</span></div>
+    <div class="bar"><i id="barFill"></i></div>
+  </header>
+
+  <section>
+    <h2>Câu gợi ý</h2>
+    <div class="row" id="heroCats"></div>
+    <div class="hero" id="hero"></div>
+    <div class="btns">
+      <button type="button" class="btn primary" id="btnCopyHero">Copy câu này</button>
+      <button type="button" class="btn" id="btnChange">Đổi câu khác</button>
+      <button type="button" class="btn" id="btnPinHero">Ghim</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Dịch comment từ ảnh</h2>
+    <div style="display:grid;grid-template-columns:1fr auto;gap:8px">
+      <label class="fileBtn" for="file">Chọn ảnh comment</label>
+      <button type="button" class="btn" id="btnClearImg">Làm mới</button>
+    </div>
+    <input type="file" id="file" accept="image/*" hidden>
+    <img id="preview" alt="Ảnh comment đã chọn">
+    <div class="status" id="ocrStatus"></div>
+    <div id="blocks"></div>
+    <textarea id="srcText" placeholder="Comment tiếng Tây Ban Nha"></textarea>
+    <div class="btns" style="grid-template-columns:1fr">
+      <button type="button" class="btn primary" id="btnTranslate">Dịch và gợi ý mẫu trả lời</button>
+    </div>
+    <div class="result" id="result">
+      <div class="lbl">Bản dịch tiếng Việt</div>
+      <div class="txt" id="translated"></div>
+      <div class="intent" id="intent"></div>
+    </div>
+    <div class="sugg" id="sugg"></div>
+  </section>
+
+  <section>
+    <h2>Tất cả mẫu câu</h2>
+    <input class="search" id="search" type="search" placeholder="Tìm câu" autocomplete="off">
+    <div class="row" id="cats" style="margin-top:8px"></div>
+    <div class="seg" id="views">
+      <button type="button" data-view="all" class="on">Tất cả</button>
+      <button type="button" data-view="unused">Chưa dùng</button>
+      <button type="button" data-view="fav">Đã ghim</button>
+      <button type="button" data-view="used">Đã dùng</button>
+    </div>
+    <div class="meta"><span id="showing"></span><button type="button" class="link" id="btnReset">Đặt lại câu đã dùng</button></div>
+    <main class="list" id="list"></main>
+    <button type="button" class="btn more" id="btnMore">Xem thêm 12 câu</button>
+  </section>
+
+  <footer>
+    <div><a href="../">Cắt Nhạc 25s</a><a href="../tach-bai/">Tách Bài</a><a href="../xao-tron/">Xáo Trộn</a><a href="../ghep-nhac/">Ghép Nhạc</a><a href="../cat-video/">Cắt Video</a></div>
+    <div>TL-V5 · Dương Đăng</div>
+  </footer>
+</div>
+
+<div class="bottom"><div class="in">
+  <button type="button" class="btn primary" id="btnRandom">Copy ngẫu nhiên chưa dùng</button>
+  <button type="button" class="btn" id="btnTop">Lên đầu</button>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+var DATA = [{"i":1,"c":"short","e":"🙏","es":"¡Gracias! Dios te bendiga.","vi":"Cảm ơn! Chúa ban phước cho bạn."},{"i":2,"c":"short","e":"✨","es":"¡Muchas gracias y bendiciones!","vi":"Cảm ơn rất nhiều và chúc bạn phước lành!"},{"i":3,"c":"short","e":"❤️","es":"Dios te pague. ¡Gracias!","vi":"Chúa sẽ đền đáp bạn. Cảm ơn!"},{"i":4,"c":"short","e":"🙌","es":"¡Amén! Gracias por tu apoyo.","vi":"A-men! Cảm ơn sự ủng hộ của bạn."},{"i":5,"c":"short","e":"🕊️","es":"Que Dios te cuide siempre. ¡Gracias!","vi":"Chúa luôn gìn giữ bạn. Cảm ơn!"},{"i":6,"c":"short","e":"💖","es":"Gracias de corazón. ¡Dios contigo!","vi":"Cảm ơn chân thành. Chúa ở cùng bạn!"},{"i":7,"c":"short","e":"😊","es":"¡Qué alegría! Dios te bendiga.","vi":"Vui quá! Chúa ban phước cho bạn."},{"i":8,"c":"short","e":"🌟","es":"Gracias. Que el Señor te guíe.","vi":"Cảm ơn. Cầu Chúa dẫn lối bạn."},{"i":9,"c":"short","e":"🤗","es":"¡Un abrazo y mil bendiciones!","vi":"Ôm bạn một cái và ngàn phước lành!"},{"i":10,"c":"short","e":"🙌","es":"¡Gloria a Dios! Muchas gracias.","vi":"Vinh quang thuộc về Chúa! Cảm ơn bạn."},{"i":11,"c":"short","e":"✨","es":"¡Dios es fiel! Bendiciones para ti.","vi":"Chúa luôn trung tín! Phước lành đến với bạn."},{"i":12,"c":"short","e":"🙏","es":"¡Amén y amén! Muchas gracias.","vi":"A-men và A-men! Cảm ơn bạn rất nhiều."},{"i":13,"c":"short","e":"💙","es":"¡Dios te bendiga grandemente!","vi":"Chúa ban phước thật lớn cho bạn!"},{"i":14,"c":"short","e":"🌹","es":"Gracias. ¡Dios te guarde!","vi":"Cảm ơn. Cầu Chúa gìn giữ bạn!"},{"i":15,"c":"short","e":"✨","es":"¡Bendiciones infinitas para ti!","vi":"Vô vàn phước lành đến với bạn!"},{"i":16,"c":"short","e":"🙏","es":"Gracias mil. ¡Con Dios siempre!","vi":"Cảm ơn ngàn lần. Luôn có Chúa bên cạnh!"},{"i":17,"c":"short","e":"😊","es":"¡Mil gracias! Que Dios te sonría.","vi":"Ngàn lời cảm ơn! Cầu Chúa mỉm cười với bạn."},{"i":18,"c":"short","e":"🕊️","es":"¡Paz y bien! Gracias por comentar.","vi":"Bình an và tốt lành! Cảm ơn đã bình luận."},{"i":19,"c":"short","e":"❤️","es":"¡Gracias! Todo con Dios.","vi":"Cảm ơn! Mọi sự đều có Chúa."},{"i":20,"c":"short","e":"🌟","es":"¡Amén! Dios nunca falla.","vi":"A-men! Chúa không bao giờ thất hứa."},{"i":21,"c":"bless","e":"🙏","es":"Que Dios derrame muchas bendiciones sobre ti.","vi":"Cầu Chúa đổ đầy muôn vàn phước lành trên bạn."},{"i":22,"c":"bless","e":"✨","es":"Dios multiplique todo lo bueno que deseas.","vi":"Cầu Chúa nhân lên mọi điều tốt đẹp bạn mong ước."},{"i":23,"c":"bless","e":"🌟","es":"Que la gracia de Dios te acompañe hoy.","vi":"Cầu ân sủng Chúa đồng hành cùng bạn hôm nay."},{"i":24,"c":"bless","e":"🙏","es":"Que Dios bendiga cada uno de tus pasos.","vi":"Cầu Chúa ban phước cho từng bước chân của bạn."},{"i":25,"c":"bless","e":"☀️","es":"¡Que tengas un día lleno de bendiciones!","vi":"Chúc bạn một ngày tràn đầy phước lành!"},{"i":26,"c":"bless","e":"✨","es":"Que Dios abra caminos de luz para ti.","vi":"Cầu Chúa mở ra những con đường ánh sáng cho bạn."},{"i":27,"c":"bless","e":"🙌","es":"¡Que el Señor te colme de bendiciones!","vi":"Cầu Chúa ban đầy phước lành cho bạn!"},{"i":28,"c":"bless","e":"💖","es":"Que el amor de Dios llene tu vida.","vi":"Cầu tình yêu của Chúa lấp đầy cuộc sống bạn."},{"i":29,"c":"bless","e":"🙏","es":"Dios te bendiga en todo lo que hagas.","vi":"Chúa ban phước cho mọi việc bạn làm."},{"i":30,"c":"bless","e":"🌟","es":"Que la luz de Dios ilumine tu camino.","vi":"Cầu ánh sáng của Chúa soi đường cho bạn."},{"i":31,"c":"bless","e":"✨","es":"¡Muchas gracias! Que Dios te recompense.","vi":"Cảm ơn rất nhiều! Cầu Chúa thưởng công cho bạn."},{"i":32,"c":"bless","e":"🙏","es":"Bendiciones del cielo para ti hoy.","vi":"Phước lành từ thiên đàng đến với bạn hôm nay."},{"i":33,"c":"bless","e":"💐","es":"Que Dios te llene de alegría y gracia.","vi":"Cầu Chúa làm bạn ngập tràn niềm vui và ân sủng."},{"i":34,"c":"bless","e":"🙌","es":"Que el Señor bendiga tus proyectos.","vi":"Cầu Chúa ban phước cho các dự định của bạn."},{"i":35,"c":"bless","e":"✨","es":"¡Gracias! Que nunca te falte la bendición de Dios.","vi":"Cảm ơn! Cầu bạn không bao giờ thiếu phước lành Chúa."},{"i":36,"c":"bless","e":"🙏","es":"Que Dios te cubra con su manto sagrado.","vi":"Cầu Chúa che chở bạn dưới áo choàng thiêng liêng."},{"i":37,"c":"bless","e":"🌟","es":"¡Bendecido día para ti! Gracias por escribir.","vi":"Một ngày đầy phước lành cho bạn! Cảm ơn đã viết."},{"i":38,"c":"bless","e":"❤️","es":"Dios es bueno. ¡Gracias por tu lindo mensaje!","vi":"Chúa thật tốt lành. Cảm ơn tin nhắn dễ thương của bạn!"},{"i":39,"c":"bless","e":"🙏","es":"Que la bondad de Dios te siga siempre.","vi":"Cầu lòng nhân từ của Chúa theo sát bạn mãi mãi."},{"i":40,"c":"bless","e":"✨","es":"¡Gracias! Eres muy bendecido por Dios.","vi":"Cảm ơn! Bạn thật sự được Chúa ban phước."},{"i":41,"c":"peace","e":"🕊️","es":"¡La paz de Dios esté contigo!","vi":"Xin bình an của Chúa ở cùng bạn!"},{"i":42,"c":"peace","e":"🙏","es":"¡Una oración y un gracias para ti!","vi":"Một lời cầu nguyện và lời cảm ơn gửi đến bạn!"},{"i":43,"c":"peace","e":"🕊️","es":"Que Dios te dé paz en el corazón.","vi":"Cầu Chúa ban bình an trong tâm hồn bạn."},{"i":44,"c":"peace","e":"🙏","es":"Dios te escucha y te bendice siempre.","vi":"Chúa luôn lắng nghe và ban phước cho bạn."},{"i":45,"c":"peace","e":"✨","es":"Que el Espíritu Santo te guíe siempre.","vi":"Cầu Chúa Thánh Thần luôn dẫn lối bạn."},{"i":46,"c":"peace","e":"🕊️","es":"En tus oraciones y en las mías. ¡Gracias!","vi":"Trong lời cầu nguyện của bạn và của tôi. Cảm ơn!"},{"i":47,"c":"peace","e":"🙏","es":"Que la presencia de Dios nunca te falte.","vi":"Cầu sự hiện diện của Chúa luôn ở bên bạn."},{"i":48,"c":"peace","e":"🌟","es":"Confía en Dios, Él todo lo puede. ¡Gracias!","vi":"Hãy tin cậy Chúa, Ngài làm được tất cả. Cảm ơn!"},{"i":49,"c":"peace","e":"🕊️","es":"Que Cristo sea tu paz y tu fuerza.","vi":"Cầu Chúa Kitô là bình an và sức mạnh của bạn."},{"i":50,"c":"peace","e":"🙏","es":"¡Amén! Dios tiene el control de todo.","vi":"A-men! Chúa nắm quyền kiểm soát mọi sự."},{"i":51,"c":"peace","e":"✨","es":"Que Dios calme toda tormenta en tu vida.","vi":"Cầu Chúa làm yên mọi bão giông trong đời bạn."},{"i":52,"c":"peace","e":"❤️","es":"Dios te ama mucho. ¡Gracias por estar!","vi":"Chúa yêu bạn rất nhiều. Cảm ơn đã ở đây!"},{"i":53,"c":"peace","e":"🙏","es":"¡Gracias! Que tu fe sea siempre fuerte.","vi":"Cảm ơn! Cầu đức tin của bạn luôn vững mạnh."},{"i":54,"c":"peace","e":"🕊️","es":"Que Dios te regale mucha serenidad hoy.","vi":"Cầu Chúa ban cho bạn nhiều sự thanh thản hôm nay."},{"i":55,"c":"peace","e":"✨","es":"Dios responde en el momento perfecto. ¡Amén!","vi":"Chúa sẽ đáp lời vào đúng thời điểm. A-men!"},{"i":56,"c":"peace","e":"🙏","es":"¡Gracias por tus palabras! Te tengo en oración.","vi":"Cảm ơn những lời của bạn! Tôi luôn cầu nguyện cho bạn."},{"i":57,"c":"peace","e":"🌟","es":"Que la esperanza en Dios renueve tus fuerzas.","vi":"Cầu niềm hy vọng nơi Chúa làm mới sức lực bạn."},{"i":58,"c":"peace","e":"🕊️","es":"¡Que descanses en la paz del Señor!","vi":"Chúc bạn nghỉ ngơi trong sự bình an của Chúa!"},{"i":59,"c":"peace","e":"🙌","es":"¡Alabado sea Dios! Gracias por tu comentario.","vi":"Ngợi khen Chúa! Cảm ơn bình luận của bạn."},{"i":60,"c":"peace","e":"🙏","es":"Que Dios siempre proteja tu espíritu.","vi":"Cầu Chúa luôn bảo vệ tâm hồn bạn."},{"i":61,"c":"music","e":"🎶","es":"Gracias por estar aquí. ¡Dios te bendiga!","vi":"Cảm ơn vì đã ghé xem. Chúa ban phước cho bạn!"},{"i":62,"c":"music","e":"🎵","es":"¡Gracias por escuchar! Bendiciones de Dios.","vi":"Cảm ơn vì đã lắng nghe! Phước lành từ Chúa."},{"i":63,"c":"music","e":"🙏","es":"Qué alegría que te guste. ¡Gloria a Dios!","vi":"Thật vui khi bạn thích. Vinh quang thuộc về Chúa!"},{"i":64,"c":"music","e":"✨","es":"Tu apoyo es una bendición. ¡Muchas gracias!","vi":"Sự ủng hộ của bạn là một phước lành. Cảm ơn nhiều!"},{"i":65,"c":"music","e":"🎶","es":"Que esta música traiga paz de Dios a ti.","vi":"Cầu âm nhạc này mang bình an của Chúa đến với bạn."},{"i":66,"c":"music","e":"❤️","es":"Gracias por acompañarnos. ¡Dios contigo!","vi":"Cảm ơn đã đồng hành cùng chúng tôi. Chúa ở cùng bạn!"},{"i":67,"c":"music","e":"🌟","es":"Qué lindo leerte. ¡Dios te bendiga siempre!","vi":"Thật vui khi đọc bình luận của bạn. Chúa luôn ban phước!"},{"i":68,"c":"music","e":"🎵","es":"¡Amén! Gracias por compartir tu fe aquí.","vi":"A-men! Cảm ơn bạn đã chia sẻ đức tin tại đây."},{"i":69,"c":"music","e":"🙏","es":"Solo Dios sabe cuánto valoro tu apoyo.","vi":"Chỉ có Chúa mới biết tôi trân trọng sự ủng hộ của bạn thế nào."},{"i":70,"c":"music","e":"✨","es":"Gracias por ver este video. ¡Mil bendiciones!","vi":"Cảm ơn đã xem video này. Ngàn phước lành!"},{"i":71,"c":"music","e":"🎶","es":"Que Dios toque tu corazón con cada canción.","vi":"Cầu Chúa chạm đến trái tim bạn qua từng bài hát."},{"i":72,"c":"music","e":"🤗","es":"¡Bienvenido! Que Dios te bendiga aquí.","vi":"Chào mừng bạn! Cầu Chúa ban phước cho bạn tại đây."},{"i":73,"c":"music","e":"🙌","es":"Gracias por suscribirte. ¡Dios es grande!","vi":"Cảm ơn bạn đã đăng ký. Chúa thật vĩ đại!"},{"i":74,"c":"music","e":"🎵","es":"¡Qué bonito comentario! Dios te bendiga.","vi":"Bình luận đẹp quá! Chúa ban phước cho bạn."},{"i":75,"c":"music","e":"✨","es":"Gracias por tu tiempo. ¡El Señor te cuide!","vi":"Cảm ơn thời gian của bạn. Cầu Chúa gìn giữ bạn!"},{"i":76,"c":"music","e":"🙏","es":"Todo es para la gloria de Dios. ¡Gracias!","vi":"Mọi sự đều vì vinh quang của Chúa. Cảm ơn!"},{"i":77,"c":"music","e":"💖","es":"¡Me alegra mucho! Que Dios te bendiga hoy.","vi":"Tôi vui lắm! Cầu Chúa ban phước cho bạn hôm nay."},{"i":78,"c":"music","e":"🎶","es":"Seguimos adelante con Dios. ¡Gracias por apoyar!","vi":"Chúng tôi tiếp tục tiến bước cùng Chúa. Cảm ơn đã ủng hộ!"},{"i":79,"c":"music","e":"🌟","es":"¡Gracias por tanto cariño! Dios te pague.","vi":"Cảm ơn rất nhiều tình cảm! Chúa sẽ đền đáp bạn."},{"i":80,"c":"music","e":"🎵","es":"Un abrazo musical y bendiciones de Dios.","vi":"Một cái ôm âm nhạc và phước lành từ Chúa."},{"i":81,"c":"family","e":"🏡","es":"¡Muchas bendiciones para ti y tu hogar!","vi":"Muôn vàn phước lành cho bạn và mái ấm của bạn!"},{"i":82,"c":"family","e":"🙏","es":"¡Bendiciones para ti y tu familia!","vi":"Phước lành đến với bạn và gia đình!"},{"i":83,"c":"family","e":"❤️","es":"¡Gracias! Que Dios te dé salud.","vi":"Cảm ơn! Cầu Chúa ban sức khỏe cho bạn."},{"i":84,"c":"family","e":"🏡","es":"Que Dios cuide siempre a toda tu familia.","vi":"Cầu Chúa luôn gìn giữ cả gia đình bạn."},{"i":85,"c":"family","e":"✨","es":"Salud, paz y bendiciones de Dios para ti.","vi":"Sức khỏe, bình an và phước lành của Chúa đến với bạn."},{"i":86,"c":"family","e":"🙏","es":"Que nunca falte el amor de Dios en tu casa.","vi":"Cầu nhà bạn không bao giờ thiếu tình yêu của Chúa."},{"i":87,"c":"family","e":"💖","es":"Dios te dé mucha vida y salud. ¡Gracias!","vi":"Chúa ban cho bạn nhiều sức khỏe và bình an. Cảm ơn!"},{"i":88,"c":"family","e":"🏡","es":"¡Un abrazo a ti y a tu familia! Dios los bendiga.","vi":"Ôm bạn và gia đình! Cầu Chúa ban phước cho mọi người."},{"i":89,"c":"family","e":"🌟","es":"Que Dios proteja siempre tu hogar y trabajo.","vi":"Cầu Chúa luôn bảo vệ gia đình và công việc của bạn."},{"i":90,"c":"family","e":"🙏","es":"Gracias. Que Dios sane y fortalezca tu vida.","vi":"Cảm ơn. Cầu Chúa chữa lành và tiếp sức cho cuộc đời bạn."},{"i":91,"c":"family","e":"❤️","es":"Que la bendición de Dios nunca salga de tu casa.","vi":"Cầu phước lành của Chúa mãi ngự trong nhà bạn."},{"i":92,"c":"family","e":"✨","es":"¡Dios bendiga a los tuyos! Muchas gracias.","vi":"Chúa ban phước cho người thân của bạn! Cảm ơn nhiều."},{"i":93,"c":"family","e":"🏡","es":"Paz y armonía de Dios para tu familia.","vi":"Bình an và hòa thuận của Chúa đến với gia đình bạn."},{"i":94,"c":"family","e":"🙏","es":"Que Dios te dé salud, fuerza y alegría.","vi":"Cầu Chúa ban cho bạn sức khỏe, sức mạnh và niềm vui."},{"i":95,"c":"family","e":"💐","es":"¡Gracias! Que Dios prospere tu hogar.","vi":"Cảm ơn! Cầu Chúa làm cho gia đình bạn thịnh vượng."},{"i":96,"c":"family","e":"🌟","es":"Que los ángeles de Dios cuiden a tu familia.","vi":"Cầu các thiên thần của Chúa bảo vệ gia đình bạn."},{"i":97,"c":"family","e":"❤️","es":"Mucha salud para ti y los que amas. ¡Amén!","vi":"Nhiều sức khỏe cho bạn và người thương. A-men!"},{"i":98,"c":"family","e":"🙏","es":"Dios bendiga cada rincón de tu hogar.","vi":"Chúa ban phước cho từng góc nhỏ trong ngôi nhà bạn."},{"i":99,"c":"family","e":"✨","es":"¡Gracias! Que Dios te regale larga vida.","vi":"Cảm ơn! Cầu Chúa ban cho bạn sống lâu khỏe mạnh."},{"i":100,"c":"family","e":"🏡","es":"¡Que Dios siempre sea el centro de tu familia!","vi":"Cầu Chúa luôn là trung tâm trong gia đình bạn!"},{"i":101,"c":"encourage","e":"💪","es":"No te rindas, Dios camina contigo.","vi":"Đừng bỏ cuộc, Chúa đồng hành cùng bạn."},{"i":102,"c":"encourage","e":"🌈","es":"Después de la tormenta, Dios trae calma.","vi":"Sau bão giông, Chúa mang lại bình yên."},{"i":103,"c":"encourage","e":"🙏","es":"Dios conoce tu dolor y no te abandona.","vi":"Chúa biết nỗi đau của bạn và không bỏ rơi bạn."},{"i":104,"c":"encourage","e":"✨","es":"Tu historia aún no termina, Dios sigue obrando.","vi":"Câu chuyện của bạn chưa kết thúc, Chúa vẫn đang hành động."},{"i":105,"c":"encourage","e":"🕊️","es":"Respira, ora y confía: Dios tiene el control.","vi":"Hít thở, cầu nguyện và tin cậy: Chúa nắm mọi sự."},{"i":106,"c":"encourage","e":"❤️","es":"Eres más fuerte de lo que crees, con Dios a tu lado.","vi":"Bạn mạnh mẽ hơn bạn nghĩ, khi có Chúa bên cạnh."},{"i":107,"c":"encourage","e":"🌟","es":"Dios convertirá tus lágrimas en alegría.","vi":"Chúa sẽ biến nước mắt của bạn thành niềm vui."},{"i":108,"c":"encourage","e":"🙌","es":"Aunque hoy cueste, mañana verás la mano de Dios.","vi":"Dù hôm nay khó khăn, ngày mai bạn sẽ thấy bàn tay Chúa."},{"i":109,"c":"encourage","e":"💖","es":"Dios te sostiene cuando sientes que no puedes más.","vi":"Chúa nâng đỡ bạn khi bạn cảm thấy không thể tiếp tục."},{"i":110,"c":"encourage","e":"🌿","es":"Que Dios renueve tus fuerzas cada mañana.","vi":"Cầu Chúa làm mới sức lực của bạn mỗi buổi sáng."},{"i":111,"c":"encourage","e":"🙏","es":"No caminas en soledad, Dios pelea por ti.","vi":"Bạn không bước đi một mình, Chúa chiến đấu cho bạn."},{"i":112,"c":"encourage","e":"✨","es":"La fe mueve montañas, sigue creyendo.","vi":"Đức tin dời núi, hãy tiếp tục tin."},{"i":113,"c":"encourage","e":"🕊️","es":"Dios abrirá una puerta donde hoy ves un muro.","vi":"Chúa sẽ mở một cánh cửa nơi hôm nay bạn thấy bức tường."},{"i":114,"c":"encourage","e":"❤️","es":"Tu oración fue escuchada, espera con fe.","vi":"Lời cầu nguyện của bạn đã được lắng nghe, hãy chờ đợi với đức tin."},{"i":115,"c":"encourage","e":"🌈","es":"Todo obrará para bien en las manos de Dios.","vi":"Mọi sự sẽ trở nên tốt lành trong tay Chúa."},{"i":116,"c":"encourage","e":"💪","es":"Levántate con fe, Dios va delante de ti.","vi":"Hãy đứng dậy với đức tin, Chúa đi trước bạn."},{"i":117,"c":"encourage","e":"🙏","es":"Que Dios te dé valor para seguir adelante.","vi":"Cầu Chúa cho bạn can đảm để bước tiếp."},{"i":118,"c":"encourage","e":"🌟","es":"La noche no dura para siempre, Dios trae un nuevo amanecer.","vi":"Đêm không kéo dài mãi, Chúa mang đến bình minh mới."},{"i":119,"c":"encourage","e":"✨","es":"Confía en el tiempo de Dios, nunca llega tarde.","vi":"Hãy tin vào thời điểm của Chúa, Ngài không bao giờ đến muộn."},{"i":120,"c":"encourage","e":"🕊️","es":"Dios está cerca de los corazones quebrantados.","vi":"Chúa ở gần những tâm hồn tan vỡ."},{"i":121,"c":"faith","e":"📖","es":"Que la Palabra de Dios guíe tu vida.","vi":"Cầu Lời Chúa dẫn dắt cuộc đời bạn."},{"i":122,"c":"faith","e":"✝️","es":"Cristo vive y su amor nunca termina.","vi":"Chúa Kitô hằng sống và tình yêu Ngài không bao giờ kết thúc."},{"i":123,"c":"faith","e":"🙏","es":"Con Dios, todo es posible.","vi":"Với Chúa, mọi sự đều có thể."},{"i":124,"c":"faith","e":"✨","es":"Dios es mi roca y mi refugio.","vi":"Chúa là tảng đá và nơi nương náu của tôi."},{"i":125,"c":"faith","e":"🕊️","es":"El Espíritu Santo llena tu corazón de paz.","vi":"Chúa Thánh Thần lấp đầy tâm hồn bạn bằng bình an."},{"i":126,"c":"faith","e":"❤️","es":"El amor de Cristo transforma vidas.","vi":"Tình yêu của Chúa Kitô biến đổi cuộc đời."},{"i":127,"c":"faith","e":"🌟","es":"Camina por fe, no por vista.","vi":"Hãy bước đi bằng đức tin, không bằng mắt thấy."},{"i":128,"c":"faith","e":"🙌","es":"Alabemos a Dios en todo tiempo.","vi":"Hãy ngợi khen Chúa mọi lúc."},{"i":129,"c":"faith","e":"📖","es":"La promesa de Dios permanece para siempre.","vi":"Lời hứa của Chúa tồn tại mãi mãi."},{"i":130,"c":"faith","e":"🙏","es":"Dios escucha cada oración sincera.","vi":"Chúa lắng nghe mọi lời cầu nguyện chân thành."},{"i":131,"c":"faith","e":"✨","es":"Que tu fe crezca cada día más.","vi":"Cầu đức tin của bạn lớn lên mỗi ngày."},{"i":132,"c":"faith","e":"🕊️","es":"En Cristo encontramos esperanza eterna.","vi":"Trong Chúa Kitô, chúng ta tìm thấy hy vọng vĩnh cửu."},{"i":133,"c":"faith","e":"❤️","es":"Jesús te ama con amor eterno.","vi":"Chúa Giêsu yêu bạn bằng tình yêu vĩnh cửu."},{"i":134,"c":"faith","e":"🌿","es":"Dios cuida de ti como un buen pastor.","vi":"Chúa chăm sóc bạn như người mục tử tốt lành."},{"i":135,"c":"faith","e":"🙏","es":"La gracia de Dios es suficiente para ti.","vi":"Ân sủng của Chúa đủ cho bạn."},{"i":136,"c":"faith","e":"✝️","es":"La cruz es símbolo de amor y victoria.","vi":"Thập giá là biểu tượng của tình yêu và chiến thắng."},{"i":137,"c":"faith","e":"✨","es":"Dios nunca abandona a sus hijos.","vi":"Chúa không bao giờ bỏ rơi con cái Ngài."},{"i":138,"c":"faith","e":"🌟","es":"Tu fe es un hermoso testimonio.","vi":"Đức tin của bạn là một chứng tá đẹp."},{"i":139,"c":"faith","e":"🙌","es":"Que el nombre de Dios sea glorificado.","vi":"Cầu danh Chúa được tôn vinh."},{"i":140,"c":"faith","e":"🕊️","es":"La esperanza en Dios nunca defrauda.","vi":"Hy vọng nơi Chúa không bao giờ làm thất vọng."},{"i":141,"c":"daynight","e":"☀️","es":"¡Buenos días! Que Dios bendiga tu jornada.","vi":"Chào buổi sáng! Cầu Chúa ban phước cho ngày của bạn."},{"i":142,"c":"daynight","e":"🌅","es":"Que este amanecer traiga esperanza de Dios.","vi":"Cầu bình minh này mang đến hy vọng từ Chúa."},{"i":143,"c":"daynight","e":"☕","es":"Buenos días, que el Señor te dé fuerzas hoy.","vi":"Chào buổi sáng, cầu Chúa cho bạn sức mạnh hôm nay."},{"i":144,"c":"daynight","e":"🌞","es":"Que tu día comience con la paz de Dios.","vi":"Cầu ngày của bạn bắt đầu với bình an của Chúa."},{"i":145,"c":"daynight","e":"🙏","es":"Gracias a Dios por un nuevo día.","vi":"Cảm tạ Chúa vì một ngày mới."},{"i":146,"c":"daynight","e":"🌻","es":"Que Dios ilumine cada hora de tu día.","vi":"Cầu Chúa soi sáng từng giờ trong ngày của bạn."},{"i":147,"c":"daynight","e":"☀️","es":"Hoy es un buen día para confiar en Dios.","vi":"Hôm nay là ngày tốt để tin cậy Chúa."},{"i":148,"c":"daynight","e":"🌤️","es":"Que la bendición de Dios te acompañe esta tarde.","vi":"Cầu phước lành Chúa đồng hành cùng bạn chiều nay."},{"i":149,"c":"daynight","e":"🌙","es":"¡Buenas noches! Que Dios cuide tu descanso.","vi":"Chúc ngủ ngon! Cầu Chúa gìn giữ giấc ngủ của bạn."},{"i":150,"c":"daynight","e":"✨","es":"Que los ángeles de Dios velen tu sueño.","vi":"Cầu các thiên thần Chúa canh giữ giấc ngủ bạn."},{"i":151,"c":"daynight","e":"🕊️","es":"Descansa en paz, Dios está contigo.","vi":"Hãy nghỉ ngơi bình an, Chúa ở cùng bạn."},{"i":152,"c":"daynight","e":"🌙","es":"Que esta noche Dios renueve tu corazón.","vi":"Cầu đêm nay Chúa làm mới tâm hồn bạn."},{"i":153,"c":"daynight","e":"🙏","es":"Antes de dormir, gracias a Dios por todo.","vi":"Trước khi ngủ, cảm tạ Chúa vì mọi sự."},{"i":154,"c":"daynight","e":"⭐","es":"Que Dios te regale un sueño tranquilo.","vi":"Cầu Chúa ban cho bạn giấc ngủ yên bình."},{"i":155,"c":"daynight","e":"🌌","es":"La paz de Dios guarda tu noche.","vi":"Bình an của Chúa gìn giữ đêm của bạn."},{"i":156,"c":"daynight","e":"🌙","es":"Buenas noches y bendiciones para tu familia.","vi":"Chúc ngủ ngon và phước lành cho gia đình bạn."},{"i":157,"c":"daynight","e":"☀️","es":"Que mañana despiertes con alegría y fe.","vi":"Cầu sáng mai bạn thức dậy với niềm vui và đức tin."},{"i":158,"c":"daynight","e":"🌅","es":"Dios te bendiga al salir y al regresar.","vi":"Cầu Chúa ban phước khi bạn đi và khi trở về."},{"i":159,"c":"daynight","e":"🙏","es":"Que el Señor proteja tu descanso y tu despertar.","vi":"Cầu Chúa bảo vệ giấc ngủ và lúc bạn thức dậy."},{"i":160,"c":"daynight","e":"✨","es":"Dulces sueños bajo el cuidado de Dios.","vi":"Chúc mơ đẹp dưới sự chăm sóc của Chúa."},{"i":161,"c":"holiday","e":"🎄","es":"¡Feliz Navidad! Que Jesús nazca en tu corazón.","vi":"Giáng sinh vui vẻ! Cầu Chúa Giêsu sinh ra trong tâm hồn bạn."},{"i":162,"c":"holiday","e":"⭐","es":"Que la luz de Belén ilumine tu hogar.","vi":"Cầu ánh sáng Bêlem soi sáng nhà bạn."},{"i":163,"c":"holiday","e":"🙏","es":"En esta Navidad, Dios te llene de paz.","vi":"Giáng sinh này, cầu Chúa lấp đầy bạn bằng bình an."},{"i":164,"c":"holiday","e":"🎁","es":"El mejor regalo es el amor de Dios.","vi":"Món quà tốt nhất là tình yêu của Chúa."},{"i":165,"c":"holiday","e":"🕊️","es":"Paz en la tierra y bendiciones para ti.","vi":"Bình an trên trần thế và phước lành cho bạn."},{"i":166,"c":"holiday","e":"🎄","es":"Que tu Navidad esté llena de fe y familia.","vi":"Cầu Giáng sinh của bạn tràn đầy đức tin và gia đình."},{"i":167,"c":"holiday","e":"✨","es":"Jesús es la razón de esta celebración.","vi":"Chúa Giêsu là lý do của lễ mừng này."},{"i":168,"c":"holiday","e":"🙌","es":"¡Gloria a Dios en esta Navidad!","vi":"Vinh quang thuộc về Chúa trong Giáng sinh này!"},{"i":169,"c":"holiday","e":"🎆","es":"¡Feliz Año Nuevo! Dios guíe tus pasos.","vi":"Chúc mừng năm mới! Cầu Chúa dẫn dắt bước chân bạn."},{"i":170,"c":"holiday","e":"🌟","es":"Que el nuevo año traiga salud y bendiciones.","vi":"Cầu năm mới mang đến sức khỏe và phước lành."},{"i":171,"c":"holiday","e":"🙏","es":"Dios bendiga tus planes para este año.","vi":"Cầu Chúa ban phước cho kế hoạch của bạn năm nay."},{"i":172,"c":"holiday","e":"✨","es":"Un año más caminando de la mano de Dios.","vi":"Thêm một năm bước đi trong tay Chúa."},{"i":173,"c":"holiday","e":"🌿","es":"¡Feliz Pascua! Cristo ha resucitado.","vi":"Phục sinh vui vẻ! Chúa Kitô đã sống lại."},{"i":174,"c":"holiday","e":"✝️","es":"La resurrección de Cristo nos da esperanza.","vi":"Sự phục sinh của Chúa Kitô cho chúng ta hy vọng."},{"i":175,"c":"holiday","e":"🕊️","es":"Que la Pascua renueve tu fe y tu alegría.","vi":"Cầu lễ Phục sinh làm mới đức tin và niềm vui của bạn."},{"i":176,"c":"holiday","e":"🙏","es":"¡Feliz domingo! Que Dios bendiga tu día.","vi":"Chúa nhật vui vẻ! Cầu Chúa ban phước cho ngày của bạn."},{"i":177,"c":"holiday","e":"⛪","es":"Que hoy sientas la presencia de Dios.","vi":"Cầu hôm nay bạn cảm nhận sự hiện diện của Chúa."},{"i":178,"c":"holiday","e":"🎂","es":"¡Feliz cumpleaños! Dios te dé larga vida.","vi":"Chúc mừng sinh nhật! Cầu Chúa ban cho bạn sống lâu."},{"i":179,"c":"holiday","e":"🎉","es":"Que Dios bendiga este nuevo año de tu vida.","vi":"Cầu Chúa ban phước cho năm mới trong cuộc đời bạn."},{"i":180,"c":"holiday","e":"💐","es":"Felicidades, que el Señor cumpla tus sueños.","vi":"Chúc mừng, cầu Chúa thực hiện ước mơ của bạn."},{"i":181,"c":"invite","e":"🎶","es":"Quédate, aún hay más alabanzas para ti.","vi":"Hãy ở lại, vẫn còn nhiều bài ngợi khen cho bạn."},{"i":182,"c":"invite","e":"🙏","es":"Comparte esta bendición con alguien que amas.","vi":"Hãy chia sẻ phước lành này với người bạn yêu thương."},{"i":183,"c":"invite","e":"✨","es":"Si esta música te bendijo, compártela.","vi":"Nếu âm nhạc này ban phước cho bạn, hãy chia sẻ nó."},{"i":184,"c":"invite","e":"🎵","es":"Escucha la siguiente alabanza y sigue en paz.","vi":"Hãy nghe bài ngợi khen tiếp theo và tiếp tục bình an."},{"i":185,"c":"invite","e":"❤️","es":"Gracias por formar parte de esta familia de fe.","vi":"Cảm ơn bạn đã là một phần của gia đình đức tin này."},{"i":186,"c":"invite","e":"🙌","es":"Tu comentario nos anima a seguir alabando.","vi":"Bình luận của bạn khích lệ chúng tôi tiếp tục ngợi khen."},{"i":187,"c":"invite","e":"🌟","es":"Bienvenido siempre a este rincón de alabanza.","vi":"Luôn chào đón bạn đến góc ngợi khen này."},{"i":188,"c":"invite","e":"🎶","es":"Que cada canción te acerque más a Dios.","vi":"Cầu mỗi bài hát đưa bạn đến gần Chúa hơn."},{"i":189,"c":"invite","e":"🙏","es":"Ora con nosotros y deja tu petición aquí.","vi":"Hãy cầu nguyện cùng chúng tôi và để lại lời cầu xin tại đây."},{"i":190,"c":"invite","e":"✨","es":"Cuéntanos desde dónde nos escuchas.","vi":"Hãy cho chúng tôi biết bạn nghe từ đâu."},{"i":191,"c":"invite","e":"🕊️","es":"Deja tu amén y comparte la bendición.","vi":"Hãy để lại lời A-men và chia sẻ phước lành."},{"i":192,"c":"invite","e":"🎵","es":"Vuelve pronto, Dios tiene una palabra para ti.","vi":"Hãy sớm quay lại, Chúa có một lời dành cho bạn."},{"i":193,"c":"invite","e":"❤️","es":"Tu presencia aquí es una bendición.","vi":"Sự hiện diện của bạn ở đây là một phước lành."},{"i":194,"c":"invite","e":"🙌","es":"Sigamos alabando juntos al Señor.","vi":"Hãy cùng nhau tiếp tục ngợi khen Chúa."},{"i":195,"c":"invite","e":"🌟","es":"Gracias por tu like y por tu fe.","vi":"Cảm ơn lượt thích và đức tin của bạn."},{"i":196,"c":"invite","e":"🎶","es":"Esta alabanza también es para tu familia.","vi":"Bài ngợi khen này cũng dành cho gia đình bạn."},{"i":197,"c":"invite","e":"🙏","es":"Que Dios bendiga a quien comparta este video.","vi":"Cầu Chúa ban phước cho người chia sẻ video này."},{"i":198,"c":"invite","e":"✨","es":"Aquí siempre tendrás música y palabra de Dios.","vi":"Tại đây bạn luôn có âm nhạc và lời Chúa."},{"i":199,"c":"invite","e":"🕊️","es":"Quédate en paz y sigue escuchando.","vi":"Hãy ở lại bình an và tiếp tục lắng nghe."},{"i":200,"c":"invite","e":"🎵","es":"Nos vemos en la próxima alabanza, Dios te bendiga.","vi":"Hẹn gặp bạn ở bài ngợi khen tiếp theo, Chúa ban phước cho bạn."},{"i":201,"c":"short","e":"🙏","es":"¡Gracias, bendiciones!","vi":"Cảm ơn, phước lành đến với bạn!"},{"i":202,"c":"short","e":"✨","es":"¡Amén, Dios contigo!","vi":"A-men, Chúa ở cùng bạn!"},{"i":203,"c":"short","e":"❤️","es":"¡Gracias por tu cariño!","vi":"Cảm ơn tình cảm của bạn!"},{"i":204,"c":"short","e":"🕊️","es":"¡Paz para ti, gracias!","vi":"Bình an cho bạn, cảm ơn bạn!"},{"i":205,"c":"bless","e":"🌟","es":"Que Dios multiplique tus bendiciones.","vi":"Cầu Chúa nhân lên phước lành của bạn."},{"i":206,"c":"bless","e":"🙏","es":"Que el Señor bendiga tu camino hoy.","vi":"Cầu Chúa ban phước cho đường đi của bạn hôm nay."},{"i":207,"c":"bless","e":"✨","es":"Dios derrame su gracia sobre tu vida.","vi":"Cầu Chúa đổ ân sủng Ngài trên cuộc đời bạn."},{"i":208,"c":"bless","e":"💖","es":"Que nunca te falte el amor de Dios.","vi":"Cầu bạn không bao giờ thiếu tình yêu của Chúa."},{"i":209,"c":"peace","e":"🕊️","es":"Que la paz de Cristo guarde tu corazón.","vi":"Cầu bình an của Chúa Kitô gìn giữ tâm hồn bạn."},{"i":210,"c":"peace","e":"🙏","es":"Oramos por ti, Dios te escucha.","vi":"Chúng tôi cầu nguyện cho bạn, Chúa lắng nghe bạn."},{"i":211,"c":"peace","e":"✨","es":"Que Dios te dé serenidad y confianza.","vi":"Cầu Chúa ban cho bạn sự thanh thản và tin cậy."},{"i":212,"c":"peace","e":"❤️","es":"En manos de Dios todo estará bien.","vi":"Trong tay Chúa, mọi sự sẽ tốt đẹp."},{"i":213,"c":"music","e":"🎶","es":"Gracias por alabar con nosotros.","vi":"Cảm ơn bạn đã ngợi khen cùng chúng tôi."},{"i":214,"c":"music","e":"🎵","es":"Que esta alabanza fortalezca tu fe.","vi":"Cầu bài ngợi khen này củng cố đức tin của bạn."},{"i":215,"c":"music","e":"🙏","es":"Tu comentario alegra este canal.","vi":"Bình luận của bạn làm kênh này thêm vui."},{"i":216,"c":"music","e":"✨","es":"Sigamos cantando para Dios.","vi":"Hãy tiếp tục hát cho Chúa."},{"i":217,"c":"family","e":"🏡","es":"Dios bendiga tu casa y tu familia.","vi":"Chúa ban phước cho nhà và gia đình bạn."},{"i":218,"c":"family","e":"❤️","es":"Salud y paz para los tuyos.","vi":"Sức khỏe và bình an cho người thân của bạn."},{"i":219,"c":"family","e":"🙏","es":"Que Dios proteja a tus hijos.","vi":"Cầu Chúa bảo vệ con cái bạn."},{"i":220,"c":"family","e":"✨","es":"Que en tu hogar reine el amor de Dios.","vi":"Cầu tình yêu của Chúa ngự trị trong nhà bạn."},{"i":221,"c":"encourage","e":"💪","es":"Dios te dará fuerzas para continuar.","vi":"Chúa sẽ cho bạn sức mạnh để bước tiếp."},{"i":222,"c":"encourage","e":"🌈","es":"Lo mejor de Dios aún está por venir.","vi":"Điều tốt đẹp nhất từ Chúa vẫn đang đến."},{"i":223,"c":"encourage","e":"🙏","es":"No pierdas la esperanza, Dios obra en silencio.","vi":"Đừng mất hy vọng, Chúa đang hành động trong thầm lặng."},{"i":224,"c":"encourage","e":"✨","es":"Cada día es una nueva oportunidad con Dios.","vi":"Mỗi ngày là một cơ hội mới với Chúa."},{"i":225,"c":"faith","e":"📖","es":"La Palabra de Dios es luz para tu camino.","vi":"Lời Chúa là ánh sáng cho đường đi của bạn."},{"i":226,"c":"faith","e":"✝️","es":"Cristo es nuestra esperanza viva.","vi":"Chúa Kitô là hy vọng sống của chúng ta."},{"i":227,"c":"faith","e":"🙏","es":"Tu fe agrada a Dios.","vi":"Đức tin của bạn đẹp lòng Chúa."},{"i":228,"c":"faith","e":"🌟","es":"Dios cumple sus promesas.","vi":"Chúa giữ lời hứa của Ngài."},{"i":229,"c":"daynight","e":"☀️","es":"Buenos días, Dios te acompañe hoy.","vi":"Chào buổi sáng, cầu Chúa đồng hành cùng bạn hôm nay."},{"i":230,"c":"daynight","e":"🌙","es":"Buenas noches, descansa en Dios.","vi":"Chúc ngủ ngon, hãy nghỉ ngơi trong Chúa."},{"i":231,"c":"daynight","e":"🌅","es":"Que Dios bendiga tu mañana.","vi":"Cầu Chúa ban phước cho buổi sáng của bạn."},{"i":232,"c":"daynight","e":"⭐","es":"Que esta noche duermas en paz.","vi":"Cầu đêm nay bạn ngủ trong bình an."},{"i":233,"c":"holiday","e":"🎄","es":"Que el Niño Jesús llene tu hogar de paz.","vi":"Cầu Chúa Hài Đồng lấp đầy nhà bạn bằng bình an."},{"i":234,"c":"holiday","e":"⭐","es":"Feliz Navidad, Dios te bendiga.","vi":"Giáng sinh vui vẻ, Chúa ban phước cho bạn."},{"i":235,"c":"holiday","e":"🎆","es":"Que Dios guíe tu nuevo año.","vi":"Cầu Chúa dẫn dắt năm mới của bạn."},{"i":236,"c":"holiday","e":"🙏","es":"Gracias a Dios por este año que termina.","vi":"Cảm tạ Chúa vì năm sắp kết thúc này."},{"i":237,"c":"invite","e":"🎶","es":"Quédate y alaba con nosotros.","vi":"Hãy ở lại và ngợi khen cùng chúng tôi."},{"i":238,"c":"invite","e":"🙏","es":"Comparte esta alabanza con tu familia.","vi":"Hãy chia sẻ bài ngợi khen này với gia đình bạn."},{"i":239,"c":"invite","e":"✨","es":"Vuelve mañana, te esperamos con fe.","vi":"Ngày mai hãy quay lại, chúng tôi chờ bạn với đức tin."},{"i":240,"c":"invite","e":"❤️","es":"Gracias por ser parte de esta comunidad.","vi":"Cảm ơn bạn đã là một phần của cộng đồng này."},{"i":241,"c":"pray","e":"🙏","es":"Oramos por ti, Dios tiene el control.","vi":"Chúng tôi cầu nguyện cho bạn, Chúa nắm mọi sự."},{"i":242,"c":"pray","e":"🕊️","es":"Que Dios sane tu corazón y tu cuerpo.","vi":"Cầu Chúa chữa lành tâm hồn và thân thể bạn."},{"i":243,"c":"pray","e":"✨","es":"Ponemos tu petición en manos de Dios.","vi":"Chúng tôi đặt lời cầu xin của bạn trong tay Chúa."},{"i":244,"c":"pray","e":"❤️","es":"Dios escucha tu clamor, no estás en soledad.","vi":"Chúa nghe tiếng kêu của bạn, bạn không đơn độc."},{"i":245,"c":"pray","e":"🌟","es":"Que el Señor te dé sanidad y paz.","vi":"Cầu Chúa ban cho bạn sự chữa lành và bình an."},{"i":246,"c":"pray","e":"🙏","es":"Que Dios abra puertas en tu situación.","vi":"Cầu Chúa mở những cánh cửa trong hoàn cảnh của bạn."},{"i":247,"c":"pray","e":"💪","es":"Fuerza, Dios camina contigo en esta prueba.","vi":"Hãy mạnh mẽ, Chúa đồng hành cùng bạn trong thử thách này."},{"i":248,"c":"pray","e":"🌈","es":"Después de esta prueba vendrá la bendición.","vi":"Sau thử thách này, phước lành sẽ đến."},{"i":249,"c":"pray","e":"🕊️","es":"Que Cristo calme tu ansiedad.","vi":"Cầu Chúa Kitô làm dịu nỗi lo âu của bạn."},{"i":250,"c":"pray","e":"🙏","es":"Dios proveerá lo que necesitas.","vi":"Chúa sẽ chu cấp điều bạn cần."},{"i":251,"c":"pray","e":"✨","es":"Confía, Dios está obrando a tu favor.","vi":"Hãy tin cậy, Chúa đang hành động vì bạn."},{"i":252,"c":"pray","e":"❤️","es":"Te acompañamos en oración.","vi":"Chúng tôi đồng hành cùng bạn trong lời cầu nguyện."},{"i":253,"c":"pray","e":"🌿","es":"Que Dios renueve tu salud y tus fuerzas.","vi":"Cầu Chúa làm mới sức khỏe và sức lực của bạn."},{"i":254,"c":"pray","e":"🙌","es":"Declaramos bendición sobre tu vida.","vi":"Chúng tôi công bố phước lành trên cuộc đời bạn."},{"i":255,"c":"ask","e":"🌍","es":"¿Desde qué país nos escuchas?","vi":"Bạn nghe chúng tôi từ nước nào?"},{"i":256,"c":"ask","e":"🙏","es":"¿Qué le agradeces hoy a Dios?","vi":"Hôm nay bạn cảm tạ Chúa điều gì?"},{"i":257,"c":"ask","e":"✨","es":"¿Cómo puedo orar por ti hoy?","vi":"Hôm nay tôi có thể cầu nguyện cho bạn thế nào?"},{"i":258,"c":"ask","e":"🎶","es":"¿Cuál es tu alabanza favorita?","vi":"Bài ngợi khen yêu thích của bạn là gì?"},{"i":259,"c":"ask","e":"❤️","es":"¿Qué bendición has recibido esta semana?","vi":"Tuần này bạn đã nhận được phước lành nào?"},{"i":260,"c":"ask","e":"🕊️","es":"¿Necesitas oración por algo especial?","vi":"Bạn cần cầu nguyện cho điều đặc biệt nào không?"},{"i":261,"c":"ask","e":"🌟","es":"¿Desde dónde nos acompañas?","vi":"Bạn đồng hành cùng chúng tôi từ đâu?"},{"i":262,"c":"ask","e":"🙏","es":"¿Qué versículo te da fuerzas?","vi":"Câu Kinh Thánh nào cho bạn sức mạnh?"},{"i":263,"c":"ask","e":"✨","es":"Cuéntanos tu testimonio de fe.","vi":"Hãy kể cho chúng tôi chứng tá đức tin của bạn."},{"i":264,"c":"ask","e":"🎵","es":"¿Qué canción te gustaría escuchar?","vi":"Bạn muốn nghe bài hát nào?"},{"i":265,"c":"ask","e":"❤️","es":"¿Cómo está tu familia hoy?","vi":"Gia đình bạn hôm nay thế nào?"},{"i":266,"c":"ask","e":"🌅","es":"¿Cómo amaneciste hoy? Dios te bendiga.","vi":"Hôm nay bạn thức dậy thế nào? Chúa ban phước cho bạn."},{"i":267,"c":"ask","e":"🙏","es":"¿Por quién oramos hoy?","vi":"Hôm nay chúng ta cầu nguyện cho ai?"},{"i":268,"c":"ask","e":"✨","es":"¿Qué te ha hablado Dios últimamente?","vi":"Gần đây Chúa đã phán với bạn điều gì?"}];
+var CATS = [
+  ["all","Tất cả"],["short","Ngắn gọn"],["bless","Ban phước"],["peace","Bình an"],
+  ["music","Âm nhạc"],["family","Gia đình"],["encourage","Động viên"],["faith","Đức tin"],
+  ["daynight","Sáng / tối"],["holiday","Lễ / mùa"],["invite","Mời ở lại"],
+  ["pray","Xin cầu nguyện"],["ask","Hỏi thăm"]
+];
+var CATNAME = {}; CATS.forEach(function(c){ CATNAME[c[0]] = c[1]; });
+var KEY = "comment-chua-v1";
+var state = {used:{}, fav:{}};
+try { var saved = JSON.parse(localStorage.getItem(KEY) || "{}"); if(saved && saved.used) state = saved; } catch(e){}
+var heroCat = "all", heroItem = null;
+var cat = "all", view = "all", query = "", shown = 12;
+var toastTimer = null;
+
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+function esc(t){ return String(t).replace(/[&<>"']/g, function(ch){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]; }); }
+function norm(t){ return String(t).toLowerCase().replace(/đ/g,"d").normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
+function toast(msg){
+  var t = document.getElementById("toast");
+  t.textContent = msg; t.className = "toast show";
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.className = "toast"; }, 1900);
+}
+function unusedIn(c){
+  return DATA.filter(function(x){ return (c === "all" || x.c === c) && !state.used[x.i]; });
+}
+function pickHero(){
+  var rows = unusedIn(heroCat);
+  if(!rows.length){
+    /* Hết câu mới trong mục: quay vòng dùng lại câu đã dùng lâu nhất */
+    rows = DATA.filter(function(x){ return heroCat === "all" || x.c === heroCat; })
+      .sort(function(a,b){ return (state.used[a.i]||0) - (state.used[b.i]||0); })
+      .slice(0, 8);
+  }
+  var next = rows[Math.floor(Math.random() * rows.length)];
+  if(rows.length > 1 && heroItem && next.i === heroItem.i)
+    next = rows[(rows.indexOf(next) + 1) % rows.length];
+  heroItem = next;
+  renderHero();
+}
+function renderHero(){
+  if(!heroItem) return;
+  var x = heroItem;
+  document.getElementById("hero").innerHTML =
+    '<div class="top"><span class="num">CÂU ' + String(x.i).padStart(3,"0") +
+    (state.used[x.i] ? " · DÙNG LẠI" : "") + '</span>' +
+    '<span class="cat">' + esc(CATNAME[x.c]) + '</span></div>' +
+    '<div class="es">' + esc(x.e + " " + x.es) + '</div>' +
+    '<div class="vi">' + esc(x.vi) + '</div>';
+  document.getElementById("btnPinHero").textContent = state.fav[x.i] ? "Đã ghim" : "Ghim";
+}
+function renderCatsInto(id, current, attr){
+  var counts = {all: DATA.length};
+  DATA.forEach(function(x){ counts[x.c] = (counts[x.c]||0) + 1; });
+  document.getElementById(id).innerHTML = CATS.map(function(c){
+    return '<button type="button" class="chip' + (current===c[0] ? " on" : "") + '" data-' + attr + '="' + c[0] + '">' +
+      esc(c[1]) + '<span class="n">' + counts[c[0]] + '</span></button>';
+  }).join("");
+}
+function pool(){
+  var q = norm(query.trim());
+  return DATA.filter(function(x){
+    if(cat !== "all" && x.c !== cat) return false;
+    if(view === "unused" && state.used[x.i]) return false;
+    if(view === "used" && !state.used[x.i]) return false;
+    if(view === "fav" && !state.fav[x.i]) return false;
+    if(!q) return true;
+    return norm(x.es + " " + x.vi + " " + CATNAME[x.c] + " " + x.i).indexOf(q) !== -1;
+  });
+}
+function miniHtml(x){
+  var used = !!state.used[x.i], fav = !!state.fav[x.i];
+  return '<div class="mini' + (used ? " used" : "") + '">' +
+    '<div class="body"><div class="es">' + esc(x.e + " " + x.es) + '</div>' +
+    '<div class="vi">' + esc(x.vi) + (used ? " · Đã dùng" : "") + '</div></div>' +
+    '<button type="button" class="pin' + (fav ? " on" : "") + '" data-pin="' + x.i + '">' + (fav ? "Đã ghim" : "Ghim") + '</button>' +
+    '<button type="button" class="copy" data-copy="' + x.i + '">' + (used ? "Copy lại" : "Copy") + '</button></div>';
+}
+function render(){
+  renderCatsInto("heroCats", heroCat, "herocat");
+  renderCatsInto("cats", cat, "cat");
+  var usedCount = DATA.filter(function(x){ return state.used[x.i]; }).length;
+  document.getElementById("remain").textContent = DATA.length - usedCount;
+  document.getElementById("usedTxt").textContent = "· đã dùng " + usedCount + "/" + DATA.length;
+  document.getElementById("barFill").style.width = (usedCount / DATA.length * 100) + "%";
+  var rows = pool();
+  var page = rows.slice(0, shown);
+  document.getElementById("showing").textContent = "Đang hiện " + page.length + " / " + rows.length + " câu";
+  document.getElementById("list").innerHTML = page.length ? page.map(miniHtml).join("")
+    : '<div class="empty">Không có câu nào khớp.<br>Thử bỏ tìm kiếm hoặc đổi mục.</div>';
+  var more = document.getElementById("btnMore");
+  more.style.display = rows.length > shown ? "block" : "none";
+  more.textContent = "Xem thêm " + Math.min(12, rows.length - shown) + " câu";
+  renderHero();
+}
+function fallbackCopy(text, done){
+  try{
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly","");
+    ta.style.position = "fixed"; ta.style.top = "-9999px";
+    document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, 99999);
+    var ok = document.execCommand("copy");
+    document.body.removeChild(ta); done(ok);
+  }catch(e){ done(false); }
+}
+function copyItem(x, after){
+  var text = x.e + " " + x.es;
+  function done(ok){
+    state.used[x.i] = Date.now(); save();
+    toast(ok ? ("Đã copy câu " + x.i) : ("Chạm giữ để chép câu " + x.i));
+    render();
+    if(after) after();
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ fallbackCopy(text, done); });
+  } else fallbackCopy(text, done);
+}
+document.addEventListener("click", function(e){
+  var cp = e.target.closest("[data-copy]"), pn = e.target.closest("[data-pin]");
+  if(cp){ copyItem(DATA[parseInt(cp.getAttribute("data-copy"),10) - 1]); return; }
+  if(pn){
+    var i = pn.getAttribute("data-pin");
+    if(state.fav[i]) delete state.fav[i]; else state.fav[i] = 1;
+    save(); render();
+  }
+});
+document.getElementById("heroCats").addEventListener("click", function(e){
+  var b = e.target.closest("[data-herocat]"); if(!b) return;
+  heroCat = b.getAttribute("data-herocat"); render(); pickHero();
+});
+document.getElementById("cats").addEventListener("click", function(e){
+  var b = e.target.closest("[data-cat]"); if(!b) return;
+  cat = b.getAttribute("data-cat"); shown = 12; render();
+});
+document.getElementById("views").addEventListener("click", function(e){
+  var b = e.target.closest("[data-view]"); if(!b) return;
+  view = b.getAttribute("data-view"); shown = 12;
+  Array.prototype.forEach.call(this.children, function(el){ el.classList.toggle("on", el === b); });
+  render();
+});
+document.getElementById("search").addEventListener("input", function(){ query = this.value; shown = 12; render(); });
+document.getElementById("btnMore").addEventListener("click", function(){ shown += 12; render(); });
+document.getElementById("btnChange").addEventListener("click", pickHero);
+document.getElementById("btnCopyHero").addEventListener("click", function(){
+  if(!heroItem){ toast("Hết câu chưa dùng trong mục này"); return; }
+  copyItem(heroItem, pickHero);
+});
+document.getElementById("btnPinHero").addEventListener("click", function(){
+  if(!heroItem) return;
+  if(state.fav[heroItem.i]) delete state.fav[heroItem.i]; else state.fav[heroItem.i] = 1;
+  save(); render();
+});
+document.getElementById("btnRandom").addEventListener("click", function(){
+  var rows = unusedIn("all");
+  if(!rows.length){
+    var oldest = DATA.slice().sort(function(a,b){
+      return (state.used[a.i]||0) - (state.used[b.i]||0);
+    })[0];
+    toast("Hết câu mới, dùng lại câu cũ nhất");
+    copyItem(oldest, pickHero);
+    return;
+  }
+  copyItem(rows[Math.floor(Math.random() * rows.length)], pickHero);
+});
+document.getElementById("btnTop").addEventListener("click", function(){ window.scrollTo({top:0, behavior:"smooth"}); });
+document.getElementById("btnReset").addEventListener("click", function(){
+  if(!Object.keys(state.used).length){ toast("Chưa có câu nào được đánh dấu đã dùng"); return; }
+  if(confirm("Đặt lại toàn bộ câu đã dùng? Câu đã ghim vẫn giữ nguyên.")){
+    state.used = {}; save(); render(); pickHero(); toast("Đã đặt lại câu đã dùng");
+  }
+});
+
+/* ---- Dịch comment từ ảnh ---- */
+var INTENTS = [
+  ["family",  ["salud","enferm","dolor","hospital","familia","hijo","hija","madre","padre","hogar","casa","esposo","esposa","abuelo","abuela"]],
+  ["encourage",["triste","llor","depres","miedo","ansiedad","problema","dificil","no puedo","rendir","sufr","angustia","solo","sola","preocup"]],
+  ["holiday", ["navidad","ano nuevo","pascua","cumpleanos","domingo","felices fiestas"]],
+  ["daynight",["buenos dias","buenas noches","buenas tardes","amanecer","descans","dormir","manana"]],
+  ["music",   ["cancion","alabanza","musica","video","canal","escuch","hermosa voz","melodia","coro","letra"]],
+  ["peace",   ["oracion","ora por","oren","paz","corazon","alma","espiritu santo"]],
+  ["faith",   ["fe","creo","amen","gloria","aleluya","cristo","jesus","senor","dios es","palabra"]],
+  ["invite",  ["suscrib","compart","seguir","seguidor","nuevo aqui","primera vez"]],
+  ["bless",   ["bendiga","bendicion","bendiciones","gracias","agradec"]]
+];
+function classify(text){
+  var t = " " + norm(text) + " ";
+  var scored = INTENTS.map(function(pair){
+    var score = 0;
+    pair[1].forEach(function(k){ if(t.indexOf(k) !== -1) score++; });
+    return [pair[0], score];
+  }).filter(function(p){ return p[1] > 0; }).sort(function(a,b){ return b[1] - a[1]; });
+  return scored;
+}
+function suggest(text){
+  var t = " " + norm(text) + " ";
+  var scored = classify(text).map(function(p){ return [p[0], p[1] * 2]; });
+  function boost(cat, words, w){
+    var hit = words.some(function(k){ return t.indexOf(k) !== -1; });
+    if(!hit) return;
+    var found = scored.filter(function(p){ return p[0] === cat; })[0];
+    if(found) found[1] += w; else scored.push([cat, w]);
+  }
+  boost("faith", ["vida sin","debo a dios","concibo","mi vida","sin el","sin ti senor"], 5);
+  boost("encourage", ["no tiene sentido","no quiero vivir","quiero morir","sin fuerzas"], 3);
+  boost("music", ["alabanza","hermosa","hermoza","cancion","musica"], 4);
+  boost("family", ["familia","salud","hijos","hogar"], 4);
+  boost("peace", ["ora por mi","oren por mi","oracion"], 4);
+  boost("pray", ["ora por mi","oren por mi","peticion","enfermo","enferma","sanidad","necesito oracion"], 6);
+  scored.sort(function(a,b){ return b[1] - a[1]; });
+  var cats = scored.length ? scored.slice(0,2).map(function(p){ return p[0]; }) : ["short","bless"];
+  var poolCats = cats.concat(["short"]);
+  var tokens = norm(text).split(/[^a-z0-9]+/).filter(function(w){ return w.length >= 4; });
+  var ranked = DATA.filter(function(x){ return poolCats.indexOf(x.c) !== -1; }).map(function(x){
+    var score = 0;
+    var ci = cats.indexOf(x.c);
+    if(ci === 0) score += 30; else if(ci === 1) score += 18; else score += 6;
+    var xt = norm(x.es);
+    tokens.forEach(function(w){ if(xt.indexOf(w.slice(0,5)) !== -1) score += 3; });
+    if(state.fav[x.i]) score += 2;
+    if(state.used[x.i]) score -= 100;
+    return {x:x, score:score};
+  }).sort(function(a,b){ return b.score - a.score || a.x.i - b.x.i; });
+  var picked = [], perCat = {};
+  ranked.forEach(function(r){
+    if(picked.length >= 6) return;
+    perCat[r.x.c] = (perCat[r.x.c] || 0) + 1;
+    if(perCat[r.x.c] > 3) return;
+    picked.push(r.x);
+  });
+  return {cats: cats, items: picked, matched: scored.length > 0};
+}
+var ocrWorker = null;
+function loadTesseract(){
+  return new Promise(function(resolve, reject){
+    if(window.Tesseract) return resolve(window.Tesseract);
+    var s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    s.onload = function(){ resolve(window.Tesseract); };
+    s.onerror = function(){ reject(new Error("load")); };
+    document.head.appendChild(s);
+  });
+}
+function fixSpanish(text){
+  var fixes = [
+    [/\bhermoza\b/gi,"hermosa"], [/\balavanza\b/gi,"alabanza"],
+    [/\bbendisiones\b/gi,"bendiciones"], [/\bgrasias\b/gi,"gracias"],
+    [/\bvendiga\b/gi,"bendiga"], [/\bamen\b/gi,"amén"],
+    [/([a-záéíóúñ])\.([A-ZÁÉÍÓÚÑ])/g,"$1. $2"],
+    [/\bsin El\b/g,"sin Él"], [/\bsi El\b/g,"si Él"]
+  ];
+  var out = text;
+  fixes.forEach(function(f){
+    out = out.replace(f[0], function(m){
+      var r = f[1];
+      if(typeof r === "string" && r.indexOf("$1") !== -1)
+        return m.replace(f[0], r);
+      if(typeof r === "string" && /^[A-ZÁÉÍÓÚÑ]/.test(m))
+        r = r.charAt(0).toUpperCase() + r.slice(1);
+      return r;
+    });
+  });
+  return out;
+}
+var SPANISH_HINTS = ["dios","gracias","bend","alabanza","vida","amor","paz","amen","gloria",
+  "senor","cristo","jesus","hermosa","hermoza","quiero","tiene","sentido","familia","salud",
+  "oracion","cancion","musica","corazon","fe ","que ","mi ","tu ","por ","con ","sin ","hoy"];
+function lineIsUI(t){
+  var n = norm(t);
+  if(/@/.test(t)) return true;
+  if(/ghim|phan hoi|tuan truoc|gio truoc|ngay truoc|phut truoc|thang truoc/.test(n)) return true;
+  var letters = (t.match(/[A-Za-zÀ-ỹ]/g) || []).length;
+  if(letters < 3) return true;
+  return false;
+}
+function extractBlocks(data, imgH){
+  var lines = (data.lines || []).map(function(l){
+    return {t:(l.text||"").trim(), conf:l.confidence||0, bbox:l.bbox||{x0:0,y0:0,y1:0}};
+  }).filter(function(l){ return l.t; });
+  var blocks = [], cur = null;
+  lines.forEach(function(l){
+    var n = norm(l.t);
+    var hints = SPANISH_HINTS.filter(function(k){ return n.indexOf(k) !== -1; }).length;
+    var keep = !lineIsUI(l.t) && (l.conf >= 82 || hints >= 2);
+    if(!keep){ if(cur){ blocks.push(cur); cur = null; } return; }
+    if(cur && (l.bbox.y0 - cur.y1) > imgH * 0.07){ blocks.push(cur); cur = null; }
+    if(!cur) cur = {lines:[], y0:l.bbox.y0, y1:l.bbox.y1};
+    cur.lines.push(l.t); cur.y1 = l.bbox.y1;
+  });
+  if(cur) blocks.push(cur);
+  return blocks.map(function(b){
+    var above = lines.filter(function(l){
+      return l.bbox.y1 <= b.y0 && (b.y0 - l.bbox.y1) < imgH * 0.22;
+    }).map(function(l){ return norm(l.t); }).join(" ");
+    return {
+      text: fixSpanish(b.lines.join(" ").replace(/\s+/g," ").trim()),
+      own: /ghim|globalmelodyyd/.test(above)
+    };
+  }).filter(function(b){ return b.text.length >= 4; });
+}
+function preprocess(file){
+  return new Promise(function(resolve){
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){
+      try{
+        var scale = Math.min(2, Math.max(1, 1400 / img.naturalWidth));
+        var cv = document.createElement("canvas");
+        cv.width = Math.round(img.naturalWidth * scale);
+        cv.height = Math.round(img.naturalHeight * scale);
+        var ctx = cv.getContext("2d");
+        ctx.fillStyle = "#fff"; ctx.fillRect(0,0,cv.width,cv.height);
+        ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        var id = ctx.getImageData(0,0,cv.width,cv.height), d = id.data;
+        for(var i=0;i<d.length;i+=4){
+          var g = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
+          g = Math.max(0, Math.min(255, (g - 128) * 1.18 + 128));
+          d[i] = d[i+1] = d[i+2] = g;
+        }
+        ctx.putImageData(id,0,0);
+        cv.toBlob(function(blob){ resolve(blob || file); }, "image/png");
+      }catch(e){ resolve(file); }
+    };
+    img.onerror = function(){ resolve(file); };
+    img.src = url;
+  });
+}
+var detectedBlocks = [];
+function renderBlocks(selected){
+  var box = document.getElementById("blocks");
+  if(!detectedBlocks.length){ box.innerHTML = ""; return; }
+  box.innerHTML = detectedBlocks.map(function(b, idx){
+    return '<button type="button" class="blockBtn' + (idx === selected ? " on" : "") + (b.own ? " own" : "") +
+      '" data-block="' + idx + '"><span class="bl">' +
+      (b.own ? "Comment của Anh · đã ghim" : "Comment người xem " + (idx+1)) +
+      '</span><div class="bt">' + esc(b.text) + '</div></button>';
+  }).join("");
+}
+function chooseBlock(idx, auto){
+  var b = detectedBlocks[idx];
+  if(!b) return;
+  renderBlocks(idx);
+  document.getElementById("srcText").value = b.text;
+  if(auto) translateAndSuggest();
+}
+document.getElementById("blocks").addEventListener("click", function(e){
+  var btn = e.target.closest("[data-block]");
+  if(btn) chooseBlock(parseInt(btn.getAttribute("data-block"),10), true);
+});
+document.getElementById("file").addEventListener("change", function(){
+  var file = this.files && this.files[0];
+  this.value = "";
+  if(!file) return;
+  var img = document.getElementById("preview");
+  img.src = URL.createObjectURL(file);
+  img.style.display = "block";
+  var st = document.getElementById("ocrStatus");
+  detectedBlocks = []; renderBlocks(-1);
+  st.textContent = "Đang tải bộ đọc chữ, lần đầu hơi lâu...";
+  var natH = 644;
+  var probe = new Image();
+  probe.onload = function(){ natH = probe.naturalHeight || 644; };
+  probe.src = img.src;
+  Promise.all([loadTesseract(), preprocess(file)]).then(function(pair){
+    var T = pair[0], prepared = pair[1];
+    st.textContent = "Đang đọc chữ trong ảnh...";
+    var job = ocrWorker ? Promise.resolve(ocrWorker)
+      : T.createWorker("spa", 1, {logger: function(m){
+          if(m.status === "recognizing text")
+            st.textContent = "Đang đọc chữ trong ảnh: " + Math.round(m.progress * 100) + "%";
+        }}).then(function(w){ ocrWorker = w; return w; });
+    return job.then(function(w){
+      /* bbox theo ảnh đã phóng to, quy đổi chiều cao tương ứng */
+      return w.recognize(prepared).then(function(ret){
+        var scaleY = 1;
+        var lines = ret.data.lines || [];
+        if(lines.length){
+          var maxY = Math.max.apply(null, lines.map(function(l){ return l.bbox.y1; }));
+          if(maxY > natH) scaleY = natH / (maxY * 1.05);
+        }
+        if(scaleY !== 1) lines.forEach(function(l){
+          l.bbox.y0 *= scaleY; l.bbox.y1 *= scaleY;
+        });
+        return ret;
+      });
+    });
+  }).then(function(ret){
+    detectedBlocks = extractBlocks(ret.data, natH);
+    if(!detectedBlocks.length){
+      var raw = fixSpanish((ret.data.text || "").trim());
+      document.getElementById("srcText").value = raw;
+      st.textContent = raw
+        ? "Chưa tách rõ từng comment, Anh kiểm tra lại chữ."
+        : "Không đọc được chữ trong ảnh.";
+      return;
+    }
+    var pick = -1;
+    for(var i = detectedBlocks.length - 1; i >= 0; i--){
+      if(!detectedBlocks[i].own){ pick = i; break; }
+    }
+    if(pick < 0) pick = detectedBlocks.length - 1;
+    st.textContent = "Đã nhận diện " + detectedBlocks.length + " comment.";
+    chooseBlock(pick, true);
+  }).catch(function(){
+    st.textContent = "Không tải được bộ đọc chữ.";
+  });
+});
+function translateAndSuggest(){
+  var text = document.getElementById("srcText").value.trim();
+  if(!text){ toast("Chưa có chữ để dịch"); return; }
+  text = fixSpanish(text);
+  document.getElementById("srcText").value = text;
+  var box = document.getElementById("result");
+  var out = document.getElementById("translated");
+  var intent = document.getElementById("intent");
+  box.style.display = "block";
+  out.textContent = "Đang dịch...";
+  var sg = suggest(text);
+  intent.textContent = sg.matched
+    ? sg.cats.map(function(c){ return CATNAME[c]; }).join(" · ")
+    : "Ngắn gọn · Ban phước";
+  document.getElementById("sugg").innerHTML = sg.items.map(miniHtml).join("");
+  var q = text.slice(0, 450);
+  fetch("https://api.mymemory.translated.net/get?q=" + encodeURIComponent(q) + "&langpair=es%7Cvi")
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      var t = j && j.responseData && j.responseData.translatedText;
+      if(!t || /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID/.test(t)){
+        out.textContent = "Hết lượt dịch miễn phí hôm nay.";
+      } else out.textContent = t;
+    })
+    .catch(function(){
+      out.textContent = "Không gọi được dịch vụ dịch.";
+    });
+}
+document.getElementById("btnTranslate").addEventListener("click", translateAndSuggest);
+document.getElementById("btnClearImg").addEventListener("click", function(){
+  document.getElementById("file").value = "";
+  var img = document.getElementById("preview");
+  img.removeAttribute("src"); img.style.display = "none";
+  detectedBlocks = []; renderBlocks(-1);
+  document.getElementById("srcText").value = "";
+  document.getElementById("ocrStatus").textContent = "";
+  document.getElementById("result").style.display = "none";
+  document.getElementById("sugg").innerHTML = "";
+  toast("Đã làm mới, Anh chọn ảnh khác nhé");
+});
+
+render();
+pickHero();
+</script>
+</body>
+</html>
