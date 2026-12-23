@@ -157,17 +157,6 @@ footer a{color:var(--muted);text-decoration:none;margin-right:14px;white-space:n
   </header>
 
   <section>
-    <h2>Câu gợi ý</h2>
-    <div class="row" id="heroCats"></div>
-    <div class="hero" id="hero"></div>
-    <div class="btns">
-      <button type="button" class="btn primary" id="btnCopyHero">Copy câu này</button>
-      <button type="button" class="btn" id="btnChange">Đổi câu khác</button>
-      <button type="button" class="btn" id="btnPinHero">Ghim</button>
-    </div>
-  </section>
-
-  <section>
     <h2>Dịch comment từ ảnh</h2>
     <div style="display:grid;grid-template-columns:1fr auto;gap:8px">
       <label class="fileBtn" for="file">Chọn ảnh comment</label>
@@ -190,6 +179,17 @@ footer a{color:var(--muted);text-decoration:none;margin-right:14px;white-space:n
   </section>
 
   <section>
+    <h2>Câu gợi ý</h2>
+    <div class="row" id="heroCats"></div>
+    <div class="hero" id="hero"></div>
+    <div class="btns">
+      <button type="button" class="btn primary" id="btnCopyHero">Copy câu này</button>
+      <button type="button" class="btn" id="btnChange">Đổi câu khác</button>
+      <button type="button" class="btn" id="btnPinHero">Ghim</button>
+    </div>
+  </section>
+
+  <section>
     <h2>Tất cả mẫu câu</h2>
     <input class="search" id="search" type="search" placeholder="Tìm câu" autocomplete="off">
     <div class="row" id="cats" style="margin-top:8px"></div>
@@ -206,7 +206,7 @@ footer a{color:var(--muted);text-decoration:none;margin-right:14px;white-space:n
 
   <footer>
     <div><a href="../">Cắt Nhạc 25s</a><a href="../tach-bai/">Tách Bài</a><a href="../xao-tron/">Xáo Trộn</a><a href="../ghep-nhac/">Ghép Nhạc</a><a href="../cat-video/">Cắt Video</a></div>
-    <div>TL-V9 · Dương Đăng</div>
+    <div>TL-V10 · Dương Đăng</div>
   </footer>
 </div>
 
@@ -683,7 +683,7 @@ document.getElementById("btnTheme").addEventListener("click", function(){
 });
 
 /* Bao ban cap nhat moi: doc lai chinh trang nay khong cache, so so phien ban */
-var APP_VER = 9, updateDismissed = 0;
+var APP_VER = 10, updateDismissed = 0;
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol)) return;
   fetch(location.pathname + "?kiem-tra=" + Date.now(), {cache:"no-store"})
